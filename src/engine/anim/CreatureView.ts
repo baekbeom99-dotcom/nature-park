@@ -151,33 +151,12 @@ export class CreatureView {
     const touchProgress =
       this.touchActionTimer > 0 ? 1 - this.touchActionTimer / this.touchActionDuration : 0;
 
-    // Periodic pufferfish inflation (every ~9.2s, puffs up big for 2.6s then smoothly deflates)
     let actionScaleX = 1;
     let actionScaleY = 1;
     let actionOffsetY = 0;
     let actionRot = 0;
 
-    // Periodic pufferfish inflation: 45s cycle -> inflate (0.6s) -> HOLD inflated (~14.4s, 15s total) -> deflate (1.0s)
-    if (this.speciesId === 'pufferfish') {
-      const cycle = (timeSec + c.animPhase * 4.5) % 45.0;
-      let puffLevel = 0;
-      if (cycle < 0.6) {
-        const u = cycle / 0.6;
-        puffLevel = u * u * (3 - 2 * u); // smoothstep inflate
-      } else if (cycle < 15.0) {
-        puffLevel = 1 + Math.sin((cycle - 0.6) * 3.8) * 0.035; // hold puffed for 15s with gentle breathe
-      } else if (cycle < 16.0) {
-        const u = 1 - (cycle - 15.0) / 1.0;
-        puffLevel = u * u * (3 - 2 * u); // smoothstep deflate
-      }
-      if (puffLevel > 0) {
-        const puff = 1 + 0.62 * puffLevel;
-        actionScaleX *= puff;
-        actionScaleY *= puff;
-      }
-    }
-
-    // Species-specific playful touch reactions
+    // Species-specific playful touch reactions (no involuntary swim-time size pulsing)
     if (this.touchActionTimer > 0) {
       const env = Math.sin(touchProgress * Math.PI);
       switch (this.speciesId) {
