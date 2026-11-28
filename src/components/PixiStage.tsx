@@ -11,6 +11,7 @@ export interface PixiStageProps {
   onSelectCreature: (creature: CreatureInstance | null) => void;
   onBubblePosition: (pos: { x: number; y: number } | null) => void;
   onCanvasReady?: (canvas: HTMLCanvasElement) => void;
+  onRenderSystemReady?: (render: RenderSystem) => void;
 }
 
 const FEED_REPEAT_MS = 350;
@@ -56,6 +57,7 @@ export function PixiStage(props: PixiStageProps) {
       render.onBubblePosition((pos) => propsRef.current.onBubblePosition(pos));
       render.resize(host.clientWidth, host.clientHeight);
       propsRef.current.onCanvasReady?.(a.canvas);
+      propsRef.current.onRenderSystemReady?.(render);
 
       const unsubSel = useUiStore.subscribe((s, prev) => {
         if (s.selectedCreatureId !== prev.selectedCreatureId) render?.setSelectedId(s.selectedCreatureId);

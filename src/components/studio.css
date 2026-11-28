@@ -1,0 +1,215 @@
+.np-studio {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: linear-gradient(180deg, #0b3556 0%, #07223a 100%);
+  color: #fff;
+  font-family: system-ui, 'Noto Sans KR', sans-serif;
+  pointer-events: auto;
+  user-select: none;
+  overflow: hidden;
+}
+
+.np-studio button {
+  min-width: 48px;
+  min-height: 48px;
+  font-size: 16px;
+  font-weight: 600;
+  border: 1.5px solid rgba(255, 255, 255, 0.16);
+  border-radius: 18px;
+  padding: 0 14px;
+  cursor: pointer;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.1);
+  transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.np-studio button:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.np-studio button:active:not(:disabled) {
+  transform: scale(0.94);
+}
+
+.np-studio button:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.np-studio button[aria-pressed='true'],
+.np-studio button[aria-selected='true'],
+.np-studio button.active {
+  background: #fbbf24;
+  color: #0f172a;
+  border-color: #fde68a;
+  box-shadow: 0 4px 14px rgba(251, 191, 36, 0.38);
+}
+
+.np-studio-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  background: rgba(5, 22, 38, 0.72);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.np-studio-templates {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 2px 4px;
+}
+
+.np-studio-submit {
+  background: linear-gradient(135deg, #22d3ee, #0284c7) !important;
+  border-color: #7dd3fc !important;
+  font-weight: 800 !important;
+  padding: 0 20px !important;
+  box-shadow: 0 4px 16px rgba(14, 165, 233, 0.45);
+}
+
+.np-studio-body {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 200px 1fr 290px;
+  gap: 16px;
+  padding: 16px;
+  min-height: 0;
+}
+
+.np-studio-tools {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 20px;
+  padding: 12px;
+  overflow-y: auto;
+}
+
+.np-studio-section-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: #bae6fd;
+  margin-top: 4px;
+}
+
+.np-studio-size-row,
+.np-studio-history-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.np-studio-history-row {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.np-studio-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
+}
+
+.np-studio-canvas-frame {
+  position: relative;
+  width: min(100%, 68vh);
+  aspect-ratio: 1 / 1;
+  background: #ffffff;
+  border-radius: 28px;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.42), 0 0 0 6px rgba(255, 255, 255, 0.18);
+  overflow: hidden;
+}
+
+.np-studio-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.np-studio-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 20px;
+  padding: 14px;
+  overflow-y: auto;
+}
+
+.np-studio-swatches {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.np-studio-swatch {
+  min-width: 48px !important;
+  min-height: 48px !important;
+  padding: 0 !important;
+  border-radius: 14px !important;
+  border: 2.5px solid rgba(255, 255, 255, 0.35) !important;
+}
+
+.np-studio-swatch[aria-pressed='true'] {
+  transform: scale(1.08);
+  border-color: #ffffff !important;
+  box-shadow: 0 0 0 3px #fbbf24, 0 4px 12px rgba(0, 0, 0, 0.35) !important;
+}
+
+.np-studio-custom-color {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+}
+
+.np-studio-custom-color input[type='color'] {
+  width: 52px;
+  height: 48px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.np-studio-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.np-studio-field input {
+  min-height: 48px;
+  border-radius: 14px;
+  border: 1.5px solid rgba(255, 255, 255, 0.25);
+  background: rgba(8, 28, 48, 0.75);
+  color: #fff;
+  padding: 0 14px;
+  font-size: 16px;
+}
+
+.np-studio-field input:focus {
+  outline: none;
+  border-color: #38bdf8;
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.3);
+}
+
+@media (max-width: 960px) {
+  .np-studio-body {
+    grid-template-columns: 1fr;
+    overflow-y: auto;
+  }
+}

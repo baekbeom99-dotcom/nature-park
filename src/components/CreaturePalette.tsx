@@ -38,6 +38,24 @@ export function makePresetRecord(sp: SpeciesDefinition): CreatureRecord {
   };
 }
 
+const SPECIES_EMOJI: Record<string, string> = {
+  'blue-tang': '🐟',
+  'butterfly-fish': '🐠',
+  'school-fish': '🐟',
+  clownfish: '🐠',
+  crab: '🦀',
+  'sea-turtle': '🐢',
+  jellyfish: '🪼',
+  pufferfish: '🐡',
+  'baby-whale': '🐋',
+  octopus: '🐙',
+  seahorse: '🐴',
+};
+
+const emojiOf = (sp: SpeciesDefinition) =>
+  SPECIES_EMOJI[sp.id] ??
+  (sp.paletteCategory === 'bottom' ? '🦀' : sp.paletteCategory === 'large' ? '🐢' : '🐠');
+
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 
 export function CreaturePalette({ world, species, myDrawings = [], onClose }: CreaturePaletteProps) {
@@ -114,7 +132,7 @@ export function CreaturePalette({ world, species, myDrawings = [], onClose }: Cr
                   </span>
                 )}
                 <div className="np-card-swatch" style={{ background: sp.accentColor }} aria-hidden>
-                  {sp.paletteCategory === 'bottom' ? '🦀' : sp.paletteCategory === 'large' ? '🐢' : '🐠'}
+                  {emojiOf(sp)}
                 </div>
                 <div className="np-card-name">{sp.nameKo}</div>
                 {sp.paletteCategory === 'school' && (

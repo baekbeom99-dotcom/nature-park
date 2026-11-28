@@ -3,6 +3,7 @@ import type { CreatureRecord, SpeciesDefinition } from '../types/world';
 import { useUiStore } from '../state/uiStore';
 import type { WorldPort } from './worldPort';
 import { CreaturePalette } from './CreaturePalette';
+import { ColoringStudio, type SubmittedDrawing } from './ColoringStudio';
 import './hud.css';
 
 export const HUD_IDLE_MS = 5000;
@@ -13,9 +14,16 @@ export interface ObservationHUDProps {
   species: SpeciesDefinition[];
   myDrawings?: CreatureRecord[];
   getCanvas?: () => HTMLCanvasElement | null;
+  onSubmitDrawing?: (drawing: SubmittedDrawing) => Promise<void> | void;
 }
 
-export function ObservationHUD({ world, species, myDrawings, getCanvas }: ObservationHUDProps) {
+export function ObservationHUD({
+  world,
+  species,
+  myDrawings,
+  getCanvas,
+  onSubmitDrawing,
+}: ObservationHUDProps) {
   const mode = useUiStore((s) => s.mode);
   const hudVisible = useUiStore((s) => s.hudVisible);
   const feedMode = useUiStore((s) => s.feedMode);
@@ -182,10 +190,17 @@ export function ObservationHUD({ world, species, myDrawings, getCanvas }: Observ
       )}
 
       {mode === 'gallery' && (
-        <div className="np-gallery-overlay" data-testid="gallery-overlay">
-          <h2>🎨 갤러리 (준비 중)</h2>
-          <p>곧 도안에 색칠하거나, 종이에 그린 그림을 사진으로 찍어 바다에 풀어 줄 수 있어요.</p>
-          <button onClick={() => switchMode('observation')}>바다로 돌아가기</button>
+        <div
+          data-testid="gallery-overlay"
+          style={{ position: 'absolute', inset: 0, pointerEvents: 'auto', zIndex: 40 }}
+        >
+          <ColoringStudio
+            onBack={() => switchMode('observation')}
+            onSubmit={async (drawing) => {
+              await onSubmitDrawing?.(drawing);
+              switchMode('observation');
+            }}
+          />
         </div>
       )}
     </div>

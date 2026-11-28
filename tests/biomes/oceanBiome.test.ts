@@ -3,7 +3,7 @@ import { createOceanBiome } from '../../src/biomes/ocean/oceanBiome';
 import { OCEAN_SPECIES, OCEAN_SPECIES_MAP } from '../../src/biomes/ocean/species';
 
 describe('OCEAN_SPECIES & OCEAN_SPECIES_MAP', () => {
-  it('defines the 6 initial ocean species with expected categories and spawn counts', () => {
+  it('defines all 11 ocean species with expected categories, locomotion modes, and spawn counts', () => {
     const ids = OCEAN_SPECIES.map((s) => s.id);
     expect(ids).toEqual([
       'blue-tang',
@@ -12,7 +12,13 @@ describe('OCEAN_SPECIES & OCEAN_SPECIES_MAP', () => {
       'crab',
       'sea-turtle',
       'clownfish',
+      'jellyfish',
+      'pufferfish',
+      'baby-whale',
+      'octopus',
+      'seahorse',
     ]);
+    expect(OCEAN_SPECIES).toHaveLength(11);
 
     expect(OCEAN_SPECIES_MAP['blue-tang'].paletteCategory).toBe('fish');
     expect(OCEAN_SPECIES_MAP['blue-tang'].defaultSpawnCount).toBe(2);
@@ -36,6 +42,44 @@ describe('OCEAN_SPECIES & OCEAN_SPECIES_MAP', () => {
     expect(OCEAN_SPECIES_MAP['clownfish'].paletteCategory).toBe('fish');
     expect(OCEAN_SPECIES_MAP['clownfish'].defaultSpawnCount).toBe(2);
     expect(OCEAN_SPECIES_MAP['clownfish'].locomotion.territoryAnchorTag).toBe('anemone');
+
+    expect(OCEAN_SPECIES_MAP['jellyfish'].paletteCategory).toBe('fish');
+    expect(OCEAN_SPECIES_MAP['jellyfish'].locomotion.mode).toBe('vertical-bob');
+    expect(OCEAN_SPECIES_MAP['jellyfish'].defaultSpawnCount).toBe(1);
+    expect(OCEAN_SPECIES_MAP['jellyfish'].sizePx).toBe(88);
+    expect(OCEAN_SPECIES_MAP['jellyfish'].aspectRatio).toBe(0.85);
+    expect(OCEAN_SPECIES_MAP['jellyfish'].accentColor).toBe('#D8B4FE');
+    expect(OCEAN_SPECIES_MAP['jellyfish'].meshRig.flipAxis).toBe('none');
+
+    expect(OCEAN_SPECIES_MAP['pufferfish'].paletteCategory).toBe('fish');
+    expect(OCEAN_SPECIES_MAP['pufferfish'].locomotion.mode).toBe('swim-free');
+    expect(OCEAN_SPECIES_MAP['pufferfish'].defaultSpawnCount).toBe(1);
+    expect(OCEAN_SPECIES_MAP['pufferfish'].sizePx).toBe(86);
+    expect(OCEAN_SPECIES_MAP['pufferfish'].aspectRatio).toBe(1.15);
+    expect(OCEAN_SPECIES_MAP['pufferfish'].accentColor).toBe('#FDE08D');
+
+    expect(OCEAN_SPECIES_MAP['baby-whale'].paletteCategory).toBe('large');
+    expect(OCEAN_SPECIES_MAP['baby-whale'].locomotion.mode).toBe('swim-free');
+    expect(OCEAN_SPECIES_MAP['baby-whale'].defaultSpawnCount).toBe(1);
+    expect(OCEAN_SPECIES_MAP['baby-whale'].sizePx).toBe(175);
+    expect(OCEAN_SPECIES_MAP['baby-whale'].aspectRatio).toBe(1.55);
+    expect(OCEAN_SPECIES_MAP['baby-whale'].accentColor).toBe('#93C5FD');
+
+    expect(OCEAN_SPECIES_MAP['octopus'].paletteCategory).toBe('bottom');
+    expect(OCEAN_SPECIES_MAP['octopus'].locomotion.mode).toBe('swim-free');
+    expect(OCEAN_SPECIES_MAP['octopus'].locomotion.preferredBandY).toEqual([0.58, 0.82]);
+    expect(OCEAN_SPECIES_MAP['octopus'].defaultSpawnCount).toBe(1);
+    expect(OCEAN_SPECIES_MAP['octopus'].sizePx).toBe(94);
+    expect(OCEAN_SPECIES_MAP['octopus'].aspectRatio).toBe(1.0);
+    expect(OCEAN_SPECIES_MAP['octopus'].accentColor).toBe('#FCA5A5');
+    expect(OCEAN_SPECIES_MAP['octopus'].meshRig.flipAxis).toBe('none');
+
+    expect(OCEAN_SPECIES_MAP['seahorse'].paletteCategory).toBe('fish');
+    expect(OCEAN_SPECIES_MAP['seahorse'].locomotion.mode).toBe('vertical-bob');
+    expect(OCEAN_SPECIES_MAP['seahorse'].defaultSpawnCount).toBe(1);
+    expect(OCEAN_SPECIES_MAP['seahorse'].sizePx).toBe(78);
+    expect(OCEAN_SPECIES_MAP['seahorse'].aspectRatio).toBe(0.65);
+    expect(OCEAN_SPECIES_MAP['seahorse'].accentColor).toBe('#6EE7B7');
   });
 
   it('maintains valid physical, mesh, personality, and ecological ranges for every species', () => {

@@ -1,0 +1,394 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  COLORING_TEMPLATES,
+  renderTemplateLayers,
+  type ColoringTemplateMeta,
+} from '../gallery/templates';
+import { ColoringEngine } from '../gallery/coloringEngine';
+import './studio.css';
+
+export interface SubmittedDrawing {
+  speciesId: string;
+  templateId: string;
+  nickname: string;
+  studentName: string;
+  textureCanvas: HTMLCanvasElement;
+  textureBlob: Blob;
+  thumbBlob: Blob;
+}
+
+export interface ColoringStudioProps {
+  onBack: () => void;
+  onSubmit: (drawing: SubmittedDrawing) => Promise<void> | void;
+}
+
+export type StudioTool = 'brush' | 'fill' | 'eraser';
+export type BrushSizeKey = 'sm' | 'md' | 'lg';
+
+export const BRUSH_SIZES: { key: BrushSizeKey; label: string; radius: number }[] = [
+  { key: 'sm', label: '소', radius: 8 },
+  { key: 'md', label: '중', radius: 18 },
+  { key: 'lg', label: '대', radius: 34 },
+];
+
+export const STUDIO_PALETTE: { hex: string; nameKo: string }[] = [
+  { hex: '#FF595E', nameKo: '산호 빨강' },
+  { hex: '#FF7F50', nameKo: '코랄 주황' },
+  { hex: '#FF924C', nameKo: '귤색' },
+  { hex: '#FFCA3A', nameKo: '해바라기 노랑' },
+  { hex: '#FFF07C', nameKo: '레몬 크림' },
+  { hex: '#C5CA30', nameKo: '연두' },
+  { hex: '#8AC926', nameKo: '초록잎' },
+  { hex: '#38B000', nameKo: '바다초록' },
+  { hex: '#52B788', nameKo: '민트 초록' },
+  { hex: '#72EFDD', nameKo: '에메랄드 민트' },
+  { hex: '#4CC9F0', nameKo: '하늘 파랑' },
+  { hex: '#1982C4', nameKo: '바다 파랑' },
+  { hex: '#3A86FF', nameKo: '코발트 파랑' },
+  { hex: '#4361EE', nameKo: '깊은 바다' },
+  { hex: '#6A4C93', nameKo: '보라 조개' },
+  { hex: '#B5179E', nameKo: '자주 산호' },
+  { hex: '#FF70A6', nameKo: '분홍 말미잘' },
+  { hex: '#FFADAD', nameKo: '파스텔 분홍' },
+  { hex: '#FFD6A5', nameKo: '살구 크림' },
+  { hex: '#FDFFB6', nameKo: '파스텔 노랑' },
+  { hex: '#CAFFBF', nameKo: '파스텔 민트' },
+  { hex: '#A0C4FF', nameKo: '파스텔 블루' },
+  { hex: '#BDB2FF', nameKo: '파스텔 라벤더' },
+  { hex: '#FFFFFF', nameKo: '하양' },
+];
+
+const CANVAS_SIZE = 512;
+
+export function ColoringStudio({ onBack, onSubmit }: ColoringStudioProps) {
+  const initialTpl = COLORING_TEMPLATES[0];
+  const [selectedTemplateId, setSelectedTemplateId] = useState<string>(initialTpl.id);
+  const [tool, setTool] = useState<StudioTool>('brush');
+  const [brushSize, setBrushSize] = useState<BrushSizeKey>('md');
+  const [color, setColor] = useState<string>(initialTpl.accentColor || STUDIO_PALETTE[0].hex);
+  const [studentName, setStudentName] = useState<string>('');
+  const [nickname, setNickname] = useState<string>(initialTpl.defaultNickname || initialTpl.nameKo);
+  const [canUndo, setCanUndo] = useState<boolean>(false);
+  const [canRedo, setCanRedo] = useState<boolean>(false);
+  const [submitting, setSubmitting] = useState<boolean>(false);
+
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const engineRef = useRef<ColoringEngine | null>(null);
+  const drawingRef = useRef<{ active: boolean; lastX: number; lastY: number }>({
+    active: false,
+    lastX: 0,
+    lastY: 0,
+  });
+
+  const currentTemplate: ColoringTemplateMeta =
+    COLORING_TEMPLATES.find((t) => t.id === selectedTemplateId) ?? COLORING_TEMPLATES[0];
+
+  const syncRender = useCallback(() => {
+    const engine = engineRef.current;
+    const canvas = canvasRef.current;
+    if (!engine) return;
+    if (canvas) {
+      engine.renderToCanvas(canvas);
+    }
+    setCanUndo(engine.canUndo());
+    setCanRedo(engine.canRedo());
+  }, []);
+
+  // 도안 전환 시 엔진 초기화
+  useEffect(() => {
+    const layers = renderTemplateLayers(selectedTemplateId, CANVAS_SIZE);
+    const engine = new ColoringEngine(layers);
+    engineRef.current = engine;
+    syncRender();
+  }, [selectedTemplateId, syncRender]);
+
+  const handleSelectTemplate = (tpl: ColoringTemplateMeta) => {
+    setSelectedTemplateId(tpl.id);
+    setNickname(tpl.defaultNickname || tpl.nameKo);
+    if (tpl.accentColor) {
+      setColor(tpl.accentColor);
+    }
+  };
+
+  const toCanvasCoords = (ev: React.PointerEvent<HTMLCanvasElement>): { x: number; y: number } => {
+    const canvas = canvasRef.current;
+    if (!canvas) return { x: 0, y: 0 };
+    const rect = canvas.getBoundingClientRect();
+    const w = rect.width || CANVAS_SIZE;
+    const h = rect.height || CANVAS_SIZE;
+    const rawX = ((ev.clientX - rect.left) / w) * canvas.width;
+    const rawY = ((ev.clientY - rect.top) / h) * canvas.height;
+    const x = Number.isFinite(rawX) ? Math.round(rawX) : Math.floor(canvas.width / 2);
+    const y = Number.isFinite(rawY) ? Math.round(rawY) : Math.floor(canvas.height / 2);
+    return {
+      x: Math.max(0, Math.min(canvas.width - 1, x)),
+      y: Math.max(0, Math.min(canvas.height - 1, y)),
+    };
+  };
+
+  const currentRadius =
+    BRUSH_SIZES.find((b) => b.key === brushSize)?.radius ?? BRUSH_SIZES[1].radius;
+
+  const handlePointerDown = (ev: React.PointerEvent<HTMLCanvasElement>) => {
+    const engine = engineRef.current;
+    if (!engine) return;
+    const pt = toCanvasCoords(ev);
+
+    if (tool === 'fill') {
+      engine.floodFill(pt.x, pt.y, color);
+      syncRender();
+      return;
+    }
+
+    try {
+      ev.currentTarget.setPointerCapture?.(ev.pointerId);
+    } catch {
+      // jsdom does not implement setPointerCapture
+    }
+    engine.commitStep();
+    drawingRef.current = { active: true, lastX: pt.x, lastY: pt.y };
+    engine.drawStroke(pt.x, pt.y, pt.x, pt.y, currentRadius, color, tool === 'eraser');
+    syncRender();
+  };
+
+  const handlePointerMove = (ev: React.PointerEvent<HTMLCanvasElement>) => {
+    const engine = engineRef.current;
+    if (!engine || !drawingRef.current.active) return;
+    const pt = toCanvasCoords(ev);
+    engine.drawStroke(
+      drawingRef.current.lastX,
+      drawingRef.current.lastY,
+      pt.x,
+      pt.y,
+      currentRadius,
+      color,
+      tool === 'eraser',
+    );
+    drawingRef.current.lastX = pt.x;
+    drawingRef.current.lastY = pt.y;
+    syncRender();
+  };
+
+  const finishStroke = () => {
+    if (!drawingRef.current.active) return;
+    drawingRef.current.active = false;
+    syncRender();
+  };
+
+  const handleUndo = () => {
+    const engine = engineRef.current;
+    if (!engine) return;
+    if (engine.undo()) syncRender();
+  };
+
+  const handleRedo = () => {
+    const engine = engineRef.current;
+    if (!engine) return;
+    if (engine.redo()) syncRender();
+  };
+
+  const handleClear = () => {
+    const engine = engineRef.current;
+    if (!engine) return;
+    engine.clear();
+    syncRender();
+  };
+
+  const handleSubmit = async () => {
+    const engine = engineRef.current;
+    if (!engine || submitting) return;
+    setSubmitting(true);
+    try {
+      const textureCanvas = engine.exportTextureCanvas();
+      const { textureBlob, thumbBlob } = await engine.exportBlobs();
+      const cleanStudent = studentName.trim().slice(0, 12);
+      const cleanNickname =
+        nickname.trim().slice(0, 16) || currentTemplate.defaultNickname || currentTemplate.nameKo;
+      await onSubmit({
+        speciesId: currentTemplate.speciesId,
+        templateId: currentTemplate.id,
+        nickname: cleanNickname,
+        studentName: cleanStudent,
+        textureCanvas,
+        textureBlob,
+        thumbBlob,
+      });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <section className="np-studio" aria-label="디지털 컬러링 스튜디오" data-testid="coloring-studio">
+      <header className="np-studio-header">
+        <button type="button" onClick={onBack} aria-label="바다로 돌아가기">
+          ← 바다로 돌아가기
+        </button>
+
+        <div className="np-studio-templates" role="tablist" aria-label="도안 선택">
+          {COLORING_TEMPLATES.map((tpl) => (
+            <button
+              key={tpl.id}
+              type="button"
+              role="tab"
+              aria-selected={tpl.id === selectedTemplateId}
+              className={tpl.id === selectedTemplateId ? 'active' : ''}
+              onClick={() => handleSelectTemplate(tpl)}
+            >
+              {tpl.emoji} {tpl.nameKo}
+            </button>
+          ))}
+        </div>
+
+        <button
+          type="button"
+          className="np-studio-submit"
+          onClick={() => void handleSubmit()}
+          disabled={submitting}
+          aria-label="바다로 보내기"
+        >
+          🌊 바다로 보내기
+        </button>
+      </header>
+
+      <div className="np-studio-body">
+        <aside className="np-studio-tools" aria-label="채색 도구">
+          <span className="np-studio-section-label">도구</span>
+          <button
+            type="button"
+            aria-pressed={tool === 'brush'}
+            onClick={() => setTool('brush')}
+          >
+            🖌️ 브러시
+          </button>
+          <button
+            type="button"
+            aria-pressed={tool === 'fill'}
+            onClick={() => setTool('fill')}
+          >
+            🪣 채우기
+          </button>
+          <button
+            type="button"
+            aria-pressed={tool === 'eraser'}
+            onClick={() => setTool('eraser')}
+          >
+            🧽 지우개
+          </button>
+
+          <span className="np-studio-section-label">크기</span>
+          <div className="np-studio-size-row" role="group" aria-label="브러시 크기">
+            {BRUSH_SIZES.map((b) => (
+              <button
+                key={b.key}
+                type="button"
+                aria-pressed={brushSize === b.key}
+                onClick={() => setBrushSize(b.key)}
+              >
+                {b.label}
+              </button>
+            ))}
+          </div>
+
+          <span className="np-studio-section-label">편집</span>
+          <div className="np-studio-history-row">
+            <button
+              type="button"
+              onClick={handleUndo}
+              disabled={!canUndo}
+              aria-label="되돌리기"
+            >
+              ↩️ 되돌리기
+            </button>
+            <button
+              type="button"
+              onClick={handleRedo}
+              disabled={!canRedo}
+              aria-label="다시하기"
+            >
+              ↪️ 다시하기
+            </button>
+          </div>
+          <button type="button" onClick={handleClear} aria-label="비우기">
+            🗑️ 비우기
+          </button>
+        </aside>
+
+        <div className="np-studio-stage">
+          <div className="np-studio-canvas-frame">
+            <canvas
+              ref={canvasRef}
+              width={CANVAS_SIZE}
+              height={CANVAS_SIZE}
+              className="np-studio-canvas"
+              data-testid="studio-canvas"
+              aria-label={`${currentTemplate.nameKo} 색칠 도화지`}
+              onPointerDown={handlePointerDown}
+              onPointerMove={handlePointerMove}
+              onPointerUp={finishStroke}
+              onPointerCancel={finishStroke}
+              onPointerLeave={finishStroke}
+            />
+          </div>
+        </div>
+
+        <aside className="np-studio-panel" aria-label="색상 및 이름">
+          <span className="np-studio-section-label">색상 팔레트 (24색)</span>
+          <div className="np-studio-swatches" role="group" aria-label="색상 팔레트">
+            {STUDIO_PALETTE.map((sw) => (
+              <button
+                key={sw.hex}
+                type="button"
+                className="np-studio-swatch"
+                style={{ backgroundColor: sw.hex }}
+                aria-label={sw.nameKo}
+                aria-pressed={color.toUpperCase() === sw.hex.toUpperCase()}
+                onClick={() => {
+                  setColor(sw.hex);
+                  if (tool === 'eraser') setTool('brush');
+                }}
+              />
+            ))}
+          </div>
+
+          <label className="np-studio-custom-color">
+            <span>직접 고르기</span>
+            <input
+              type="color"
+              aria-label="커스텀 색상"
+              value={color}
+              onChange={(e) => {
+                setColor(e.target.value);
+                if (tool === 'eraser') setTool('brush');
+              }}
+            />
+          </label>
+
+          <label className="np-studio-field">
+            <span>내 이름</span>
+            <input
+              type="text"
+              aria-label="내 이름"
+              placeholder="예: 민준"
+              maxLength={12}
+              value={studentName}
+              onChange={(e) => setStudentName(e.target.value.slice(0, 12))}
+            />
+          </label>
+
+          <label className="np-studio-field">
+            <span>생물 이름</span>
+            <input
+              type="text"
+              aria-label="생물 이름"
+              placeholder={currentTemplate.defaultNickname || currentTemplate.nameKo}
+              maxLength={16}
+              value={nickname}
+              onChange={(e) => setNickname(e.target.value.slice(0, 16))}
+            />
+          </label>
+        </aside>
+      </div>
+    </section>
+  );
+}

@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Texture } from 'pixi.js';
 import { createOceanBiome } from './biomes/ocean/oceanBiome';
 import { OCEAN_SPECIES, OCEAN_SPECIES_MAP } from './biomes/ocean/species';
 import { SimulationWorld } from './engine/sim/SimulationWorld';
+import type { RenderSystem } from './engine/render/RenderSystem';
 import { LocalCreatureRepository } from './storage/localCreatureRepository';
 import { useUiStore } from './state/uiStore';
 import { PixiStage } from './components/PixiStage';
 import { ObservationHUD } from './components/ObservationHUD';
 import { CreatureBubbleCard } from './components/CreatureBubbleCard';
+import type { SubmittedDrawing } from './components/ColoringStudio';
 import type { CreatureInstance, CreatureRecord } from './types/world';
 
 interface NatureParkDebugApi {
@@ -22,6 +25,16 @@ declare global {
   }
 }
 
+function loadImageAsTexture(url: string): Promise<Texture> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => resolve(Texture.from(img));
+    img.onerror = (err) => reject(err);
+    img.src = url;
+  });
+}
+
 export default function App() {
   const biome = useMemo(() => createOceanBiome(), []);
   const world = useMemo(() => {
@@ -35,6 +48,26 @@ export default function App() {
   const [myDrawings, setMyDrawings] = useState<CreatureRecord[]>([]);
   const bubbleRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const renderSystemRef = useRef<RenderSystem | null>(null);
+
+  const registerSavedTextures = useCallback(
+    async (records: CreatureRecord[]) => {
+      const render = renderSystemRef.current;
+      if (!render) return;
+      for (const rec of records) {
+        if (rec.textureRef.kind === 'builtin') continue;
+        try {
+          const url = await repo.resolveTextureUrl(rec);
+          if (!url) continue;
+          const tex = await loadImageAsTexture(url);
+          render.registerCreatureTexture(rec.id, tex);
+        } catch {
+          // Fallback to species default texture if image decode fails
+        }
+      }
+    },
+    [repo],
+  );
 
   // Sync initial population count & saved student drawings
   useEffect(() => {
@@ -49,9 +82,10 @@ export default function App() {
     const loadSaved = async () => {
       try {
         const list = await repo.list({ biomeId: 'ocean', visibility: 'active' });
-        if (active) {
-          setMyDrawings(list.filter((r) => r.source === 'digital' || r.source === 'scan'));
-        }
+        if (!active) return;
+        const drawings = list.filter((r) => r.source === 'digital' || r.source === 'scan');
+        setMyDrawings(drawings);
+        void registerSavedTextures(drawings);
       } catch {
         // IndexedDB may be unavailable in restricted contexts
       }
@@ -62,7 +96,7 @@ export default function App() {
       active = false;
       unsub();
     };
-  }, [world, repo]);
+  }, [world, repo, registerSavedTextures]);
 
   // Expose debug helper for deterministic verification
   useEffect(() => {
@@ -145,6 +179,54 @@ export default function App() {
     canvasRef.current = canvas;
   }, []);
 
+  const handleRenderSystemReady = useCallback(
+    (render: RenderSystem) => {
+      renderSystemRef.current = render;
+      void registerSavedTextures(myDrawings);
+    },
+    [myDrawings, registerSavedTextures],
+  );
+
+  const handleSubmitDrawing = useCallback(
+    async (drawing: SubmittedDrawing) => {
+      const id = `student-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      const record: CreatureRecord = {
+        id,
+        schemaVersion: 1,
+        speciesId: drawing.speciesId,
+        templateId: drawing.templateId,
+        biomeId: 'ocean',
+        nickname: drawing.nickname,
+        studentName: drawing.studentName || undefined,
+        source: 'digital',
+        visibility: 'active',
+        textureRef: { kind: 'local-blob', blobKey: `tex:${id}`, thumbBlobKey: `thumb:${id}` },
+        scale: 1.05,
+        createdAt: Date.now(),
+      };
+
+      // Register student's colored canvas immediately into PixiJS RenderSystem
+      const customTexture = Texture.from(drawing.textureCanvas);
+      renderSystemRef.current?.registerCreatureTexture(id, customTexture);
+
+      // Persist asynchronously to IndexedDB
+      try {
+        await repo.save(record, { texture: drawing.textureBlob, thumb: drawing.thumbBlob });
+      } catch {
+        // Keep swimming even if IndexedDB quota or private mode blocks persistence
+      }
+
+      // Spawn right into the upper-center ocean with bubble-pop entrance
+      world.enqueue({
+        type: 'SPAWN_CREATURES',
+        records: [record],
+        at: { normX: 0.5, normY: 0.36 },
+        entry: 'bubble-pop',
+      });
+    },
+    [repo, world],
+  );
+
   const getCanvas = useCallback(() => canvasRef.current, []);
 
   return (
@@ -155,6 +237,7 @@ export default function App() {
         onSelectCreature={setSelectedCreature}
         onBubblePosition={handleBubblePosition}
         onCanvasReady={handleCanvasReady}
+        onRenderSystemReady={handleRenderSystemReady}
       />
       <CreatureBubbleCard
         ref={bubbleRef}
@@ -167,6 +250,7 @@ export default function App() {
         species={OCEAN_SPECIES}
         myDrawings={myDrawings}
         getCanvas={getCanvas}
+        onSubmitDrawing={handleSubmitDrawing}
       />
     </main>
   );

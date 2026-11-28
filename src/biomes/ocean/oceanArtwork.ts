@@ -1835,6 +1835,358 @@ function buildSeaTurtleTexture(): Texture {
   return Texture.from(c);
 }
 
+function buildJellyfishTexture(): Texture {
+  const [c, ctx] = makeCanvas(190, 224);
+  const cx = 95;
+  ctx.lineWidth = 4.5;
+  ctx.strokeStyle = KAWAII_STROKE;
+
+  // Wavy translucent pastel tentacles below dome
+  const tentacleX = [56, 76, 95, 114, 134];
+  const tentacleColors = ['#E9D5FF', '#FBCFE8', '#DDD6FE', '#FBCFE8', '#E9D5FF'];
+  for (let i = 0; i < tentacleX.length; i++) {
+    const tx = tentacleX[i];
+    const len = i === 2 ? 86 : i % 2 === 1 ? 76 : 66;
+    ctx.strokeStyle = KAWAII_STROKE;
+    ctx.lineWidth = 10;
+    ctx.beginPath();
+    ctx.moveTo(tx, 112);
+    ctx.bezierCurveTo(tx - 12, 112 + len * 0.35, tx + 14, 112 + len * 0.7, tx - 4, 112 + len);
+    ctx.stroke();
+
+    ctx.strokeStyle = tentacleColors[i];
+    ctx.lineWidth = 5.5;
+    ctx.beginPath();
+    ctx.moveTo(tx, 112);
+    ctx.bezierCurveTo(tx - 12, 112 + len * 0.35, tx + 14, 112 + len * 0.7, tx - 4, 112 + len);
+    ctx.stroke();
+  }
+
+  // Scalloped frilly skirt under dome
+  ctx.strokeStyle = KAWAII_STROKE;
+  ctx.lineWidth = 4.5;
+  ctx.fillStyle = '#F5D0FE';
+  for (let i = 0; i < 4; i++) {
+    ctx.beginPath();
+    ctx.arc(48 + i * 31, 112, 18, 0, Math.PI, false);
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  // Soft pastel lavender-pink translucent dome
+  const g = ctx.createRadialGradient(cx - 18, 52, 12, cx, 78, 82);
+  g.addColorStop(0, '#FDF4FF');
+  g.addColorStop(0.55, '#E9D5FF');
+  g.addColorStop(1, '#C084FC');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.moveTo(28, 112);
+  ctx.bezierCurveTo(24, 22, 166, 22, 162, 112);
+  ctx.quadraticCurveTo(cx, 122, 28, 112);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Cute dome spots & shine
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+  ctx.beginPath();
+  ctx.ellipse(66, 46, 18, 9, -0.35, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+  ctx.beginPath();
+  ctx.arc(130, 54, 7, 0, Math.PI * 2);
+  ctx.arc(140, 72, 4.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  drawKawaiiEye(ctx, cx - 22, 82, 9.5);
+  drawKawaiiEye(ctx, cx + 22, 82, 9.5);
+  drawKawaiiBlush(ctx, cx - 36, 96, 9, 5.5);
+  drawKawaiiBlush(ctx, cx + 36, 96, 9, 5.5);
+  drawKawaiiSmile(ctx, cx, 91, 8, 3.4);
+
+  return Texture.from(c);
+}
+
+function buildPufferfishTexture(): Texture {
+  const [c, ctx] = makeCanvas(220, 190);
+  ctx.lineWidth = 4.8;
+  ctx.strokeStyle = KAWAII_STROKE;
+
+  // Tiny rounded tail fin on left
+  ctx.fillStyle = '#FDBA74';
+  ctx.beginPath();
+  ctx.ellipse(30, 96, 22, 20, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Tiny top fin
+  ctx.beginPath();
+  ctx.ellipse(104, 26, 14, 16, 0.25, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Cute short spines around silhouette
+  const spineCount = 12;
+  ctx.fillStyle = '#FEF08A';
+  for (let i = 0; i < spineCount; i++) {
+    const a = (i / spineCount) * Math.PI * 2;
+    if (Math.abs(Math.cos(a) - 1) < 0.25) continue; // keep face clear
+    const sx = 114 + Math.cos(a) * 74;
+    const sy = 96 + Math.sin(a) * 64;
+    ctx.save();
+    ctx.translate(sx, sy);
+    ctx.rotate(a);
+    ctx.beginPath();
+    ctx.moveTo(0, -6);
+    ctx.lineTo(13, 0);
+    ctx.lineTo(0, 6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Chubby round body (+x head)
+  ctx.save();
+  const bodyPath = () => {
+    ctx.beginPath();
+    ctx.ellipse(116, 96, 74, 64, 0, 0, Math.PI * 2);
+  };
+  bodyPath();
+  const g = ctx.createRadialGradient(132, 66, 12, 116, 96, 76);
+  g.addColorStop(0, '#FEF9C3');
+  g.addColorStop(0.55, '#FDE047');
+  g.addColorStop(1, '#F59E0B');
+  ctx.fillStyle = g;
+  ctx.fill();
+  ctx.clip();
+
+  // Cream belly
+  ctx.fillStyle = '#FFFBEB';
+  ctx.beginPath();
+  ctx.ellipse(120, 138, 66, 36, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Pastel spots on back
+  ctx.fillStyle = 'rgba(217, 119, 6, 0.28)';
+  ctx.beginPath();
+  ctx.arc(82, 62, 10, 0, Math.PI * 2);
+  ctx.arc(110, 50, 8, 0, Math.PI * 2);
+  ctx.arc(64, 84, 7, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  bodyPath();
+  ctx.stroke();
+
+  // Tiny side flipper
+  ctx.fillStyle = '#FDBA74';
+  ctx.beginPath();
+  ctx.ellipse(114, 116, 16, 11, -0.2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Kawaii face on right
+  drawKawaiiEye(ctx, 154, 84, 11.5);
+  drawKawaiiBlush(ctx, 160, 106, 11, 6.5);
+  // Cute O-mouth / pouty smile
+  ctx.fillStyle = '#FB7185';
+  ctx.beginPath();
+  ctx.ellipse(179, 98, 6, 5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  return Texture.from(c);
+}
+
+function buildBabyWhaleTexture(): Texture {
+  const [c, ctx] = makeCanvas(320, 206);
+  ctx.lineWidth = 5;
+  ctx.strokeStyle = KAWAII_STROKE;
+
+  // Tail fluke on left (u=1)
+  ctx.fillStyle = '#60A5FA';
+  ctx.beginPath();
+  ctx.moveTo(54, 106);
+  ctx.bezierCurveTo(22, 68, 8, 72, 24, 106);
+  ctx.bezierCurveTo(8, 140, 22, 144, 54, 106);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Cute water spout hearts/droplets on top
+  ctx.fillStyle = '#BAE6FD';
+  ctx.beginPath();
+  ctx.ellipse(186, 28, 7, 12, -0.3, 0, Math.PI * 2);
+  ctx.ellipse(206, 26, 7, 12, 0.3, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Plump whale body (+x head)
+  ctx.save();
+  const bodyPath = () => {
+    ctx.beginPath();
+    ctx.moveTo(48, 108);
+    ctx.bezierCurveTo(64, 42, 268, 30, 294, 108);
+    ctx.bezierCurveTo(302, 152, 250, 168, 166, 164);
+    ctx.bezierCurveTo(100, 160, 56, 134, 48, 108);
+    ctx.closePath();
+  };
+  bodyPath();
+  const g = ctx.createLinearGradient(160, 38, 160, 166);
+  g.addColorStop(0, '#BFDBFE');
+  g.addColorStop(0.55, '#93C5FD');
+  g.addColorStop(1, '#3B82F6');
+  ctx.fillStyle = g;
+  ctx.fill();
+  ctx.clip();
+
+  // Soft cream ribbed belly
+  ctx.fillStyle = '#F0F9FF';
+  ctx.beginPath();
+  ctx.ellipse(196, 156, 108, 40, -0.04, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(59, 130, 246, 0.35)';
+  ctx.lineWidth = 3;
+  for (let i = 0; i < 4; i++) {
+    ctx.beginPath();
+    ctx.moveTo(132 + i * 32, 134);
+    ctx.lineTo(126 + i * 32, 162);
+    ctx.stroke();
+  }
+
+  // Glossy back highlight
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+  ctx.beginPath();
+  ctx.ellipse(168, 60, 54, 12, -0.05, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  ctx.strokeStyle = KAWAII_STROKE;
+  ctx.lineWidth = 5;
+  bodyPath();
+  ctx.stroke();
+
+  // Rounded side flipper
+  ctx.fillStyle = '#60A5FA';
+  ctx.beginPath();
+  ctx.ellipse(186, 146, 26, 15, 0.35, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  drawKawaiiEye(ctx, 252, 102, 11.5);
+  drawKawaiiBlush(ctx, 260, 124, 12, 7);
+  drawKawaiiSmile(ctx, 278, 118, 9, 3.6);
+
+  return Texture.from(c);
+}
+
+function buildOctopusTexture(): Texture {
+  const [c, ctx] = makeCanvas(200, 196);
+  const cx = 100;
+  ctx.lineWidth = 4.5;
+  ctx.strokeStyle = KAWAII_STROKE;
+
+  // Curled chubby tentacles along bottom
+  const arms = [
+    { x: 46, y: 146, rx: 18, ry: 22, rot: 0.45 },
+    { x: 74, y: 158, rx: 16, ry: 22, rot: 0.15 },
+    { x: 100, y: 162, rx: 16, ry: 22, rot: 0 },
+    { x: 126, y: 158, rx: 16, ry: 22, rot: -0.15 },
+    { x: 154, y: 146, rx: 18, ry: 22, rot: -0.45 },
+  ];
+  for (const a of arms) {
+    ctx.fillStyle = '#FCA5A5';
+    ctx.beginPath();
+    ctx.ellipse(a.x, a.y, a.rx, a.ry, a.rot, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#FEE2E2';
+    ctx.beginPath();
+    ctx.arc(a.x, a.y + 8, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Plump rounded head
+  const g = ctx.createRadialGradient(cx - 16, 62, 10, cx, 84, 72);
+  g.addColorStop(0, '#FECACA');
+  g.addColorStop(0.55, '#FCA5A5');
+  g.addColorStop(1, '#F87171');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.ellipse(cx, 84, 66, 58, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Head shine & cute spots
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.48)';
+  ctx.beginPath();
+  ctx.ellipse(72, 48, 16, 8, -0.35, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(255, 240, 240, 0.5)';
+  ctx.beginPath();
+  ctx.arc(134, 54, 7, 0, Math.PI * 2);
+  ctx.arc(146, 68, 4.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  drawKawaiiEye(ctx, cx - 22, 86, 10);
+  drawKawaiiEye(ctx, cx + 22, 86, 10);
+  drawKawaiiBlush(ctx, cx - 36, 102, 9.5, 5.5);
+  drawKawaiiBlush(ctx, cx + 36, 102, 9.5, 5.5);
+  drawKawaiiSmile(ctx, cx, 96, 8.5, 3.4);
+
+  return Texture.from(c);
+}
+
+function buildSeahorseTexture(): Texture {
+  const [c, ctx] = makeCanvas(146, 224);
+  ctx.lineWidth = 4.5;
+  ctx.strokeStyle = KAWAII_STROKE;
+
+  // Back dorsal fin on left
+  ctx.fillStyle = '#A7F3D0';
+  ctx.beginPath();
+  ctx.ellipse(42, 112, 16, 26, -0.25, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Curled tail + S-curve seahorse body (+x snout)
+  const g = ctx.createLinearGradient(72, 24, 72, 208);
+  g.addColorStop(0, '#A7F3D0');
+  g.addColorStop(0.55, '#6EE7B7');
+  g.addColorStop(1, '#34D399');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.moveTo(76, 30);
+  // Crown & snout (+x)
+  ctx.bezierCurveTo(106, 28, 112, 54, 128, 62);
+  ctx.bezierCurveTo(138, 66, 134, 80, 116, 78);
+  ctx.bezierCurveTo(96, 78, 106, 104, 98, 134);
+  // Curled tail
+  ctx.bezierCurveTo(92, 166, 106, 198, 76, 204);
+  ctx.bezierCurveTo(48, 208, 42, 180, 62, 170);
+  ctx.bezierCurveTo(72, 166, 68, 182, 76, 182);
+  ctx.bezierCurveTo(84, 180, 74, 158, 60, 146);
+  ctx.bezierCurveTo(44, 130, 48, 92, 58, 72);
+  ctx.bezierCurveTo(56, 46, 60, 32, 76, 30);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Cream belly stripes
+  ctx.fillStyle = '#ECFDF5';
+  ctx.beginPath();
+  ctx.ellipse(84, 116, 13, 28, 0.1, 0, Math.PI * 2);
+  ctx.fill();
+
+  drawKawaiiEye(ctx, 90, 58, 9);
+  drawKawaiiBlush(ctx, 88, 74, 8, 5);
+  drawKawaiiSmile(ctx, 106, 70, 6, 2.8);
+
+  return Texture.from(c);
+}
+
 export function createSpeciesTextures(): Record<string, Texture> {
   if (cachedSpecies) return cachedSpecies;
   cachedSpecies = {
@@ -1844,6 +2196,11 @@ export function createSpeciesTextures(): Record<string, Texture> {
     crab: buildCrabTexture(),
     'sea-turtle': buildSeaTurtleTexture(),
     clownfish: buildClownfishTexture(),
+    jellyfish: buildJellyfishTexture(),
+    pufferfish: buildPufferfishTexture(),
+    'baby-whale': buildBabyWhaleTexture(),
+    octopus: buildOctopusTexture(),
+    seahorse: buildSeahorseTexture(),
   };
   return cachedSpecies;
 }
