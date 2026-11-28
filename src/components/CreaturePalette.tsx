@@ -1,0 +1,131 @@
+import { useState } from 'react';
+import type { CreatureRecord, PaletteCategory, SpeciesDefinition } from '../types/world';
+import { makeId, type WorldPort } from './worldPort';
+import { useUiStore } from '../state/uiStore';
+import './hud.css';
+
+export const PALETTE_TABS: { id: PaletteCategory; label: string }[] = [
+  { id: 'fish', label: '물고기' },
+  { id: 'school', label: '무리' },
+  { id: 'bottom', label: '바닥' },
+  { id: 'large', label: '대형' },
+  { id: 'my-drawings', label: '내 그림' },
+];
+
+export const SCHOOL_MIN = 5;
+export const SCHOOL_MAX = 25;
+
+export interface CreaturePaletteProps {
+  world: WorldPort;
+  species: SpeciesDefinition[];
+  /** 학생이 그린 활성 작품 레코드 (Repository에서 전달) */
+  myDrawings?: CreatureRecord[];
+  onClose?: () => void;
+}
+
+export function makePresetRecord(sp: SpeciesDefinition): CreatureRecord {
+  return {
+    id: makeId(sp.id),
+    schemaVersion: 1,
+    speciesId: sp.id,
+    biomeId: sp.biomeId,
+    nickname: sp.nameKo,
+    source: 'preset',
+    visibility: 'active',
+    textureRef: { kind: 'builtin' },
+    scale: 1,
+    createdAt: Date.now(),
+  };
+}
+
+const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
+
+export function CreaturePalette({ world, species, myDrawings = [], onClose }: CreaturePaletteProps) {
+  const [tab, setTab] = useState<PaletteCategory>('fish');
+  const [counts, setCounts] = useState<Record<string, number>>({});
+  const setPaletteOpen = useUiStore((s) => s.setPaletteOpen);
+
+  const countOf = (sp: SpeciesDefinition) =>
+    counts[sp.id] ?? clamp(sp.defaultSpawnCount, SCHOOL_MIN, SCHOOL_MAX);
+
+  const spawn = (sp: SpeciesDefinition) => {
+    const n = sp.paletteCategory === 'school' ? countOf(sp) : 1;
+    const records = Array.from({ length: n }, () => makePresetRecord(sp));
+    world.enqueue({ type: 'SPAWN_CREATURES', records, entry: 'bubble-pop' });
+  };
+
+  const close = () => {
+    setPaletteOpen(false);
+    onClose?.();
+  };
+
+  const list = species.filter((s) => s.paletteCategory === tab);
+
+  return (
+    <section className="np-palette" aria-label="생물 팔레트">
+      <div className="np-palette-tabs" role="tablist">
+        {PALETTE_TABS.map((t) => (
+          <button
+            key={t.id}
+            role="tab"
+            aria-selected={tab === t.id}
+            className={tab === t.id ? 'active' : ''}
+            onClick={() => setTab(t.id)}
+          >
+            {t.label}
+          </button>
+        ))}
+        <span style={{ flex: 1 }} />
+        <button aria-label="팔레트 닫기" onClick={close}>✕</button>
+      </div>
+      <div className="np-palette-grid">
+        {tab !== 'my-drawings' &&
+          list.map((sp) => (
+            <div className="np-card" key={sp.id} data-testid={`card-${sp.id}`}>
+              <div className="np-card-swatch" style={{ background: sp.accentColor }} aria-hidden>
+                {sp.paletteCategory === 'bottom' ? '🦀' : sp.paletteCategory === 'large' ? '🐢' : '🐠'}
+              </div>
+              <div className="np-card-name">{sp.nameKo}</div>
+              {sp.paletteCategory === 'school' && (
+                <div className="np-stepper">
+                  <button
+                    aria-label={`${sp.nameKo} 줄이기`}
+                    onClick={() => setCounts((c) => ({ ...c, [sp.id]: clamp(countOf(sp) - 1, SCHOOL_MIN, SCHOOL_MAX) }))}
+                  >
+                    −
+                  </button>
+                  <span aria-label={`${sp.nameKo} 마리 수`}>{countOf(sp)}</span>
+                  <button
+                    aria-label={`${sp.nameKo} 늘리기`}
+                    onClick={() => setCounts((c) => ({ ...c, [sp.id]: clamp(countOf(sp) + 1, SCHOOL_MIN, SCHOOL_MAX) }))}
+                  >
+                    +
+                  </button>
+                </div>
+              )}
+              <button aria-label={`${sp.nameKo} 넣기`} onClick={() => spawn(sp)}>
+                넣기
+              </button>
+            </div>
+          ))}
+        {tab === 'my-drawings' && myDrawings.length === 0 && (
+          <p>아직 내 그림이 없어요. 갤러리에서 색칠해 보세요!</p>
+        )}
+        {tab === 'my-drawings' &&
+          myDrawings.map((r) => (
+            <div className="np-card" key={r.id}>
+              <div className="np-card-swatch" aria-hidden>🎨</div>
+              <div className="np-card-name">{r.nickname}</div>
+              {r.studentName && <small>{r.studentName}</small>}
+              <button
+                aria-label={`${r.nickname} 넣기`}
+                onClick={() => world.enqueue({ type: 'SPAWN_CREATURES', records: [r], entry: 'bubble-pop' })}
+              >
+                넣기
+              </button>
+            </div>
+          ))}
+      </div>
+    </section>
+  );
+}

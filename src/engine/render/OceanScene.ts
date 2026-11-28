@@ -1,0 +1,626 @@
+import {
+  Container,
+  MeshRope,
+  Particle,
+  ParticleContainer,
+  Point,
+  Rectangle,
+  RopeGeometry,
+  Sprite,
+} from 'pixi.js';
+import type { BiomePlugin, CreatureInstance } from '../../types/world';
+import type { OceanTextures } from '../../biomes/ocean/oceanArtwork';
+import { createRng, randRange } from '../core/rng';
+import { computeKelpOffsets, kelpOffsetAt } from './kelpMath';
+
+export { computeKelpOffsets, kelpOffsetAt };
+
+const BG_X = -240;
+const BG_W = 2400;
+const BG_H = 1080;
+
+const KELP_SPRING_K = 8;
+const KELP_DAMPING = 3;
+const KELP_PROXIMITY_X = 60;
+
+const BUBBLE_POOL_SIZE = 150;
+
+interface LightRayRig {
+  sprite: Sprite;
+  baseX: number;
+  baseAlpha: number;
+  ampAlpha: number;
+  freq: number;
+  phase: number;
+  baseRotation: number;
+}
+
+interface FarFishRig {
+  sprite: Sprite;
+  speed: number;
+  dir: 1 | -1;
+  baseY: number;
+  bobPhase: number;
+}
+
+interface KelpStrand {
+  rope: MeshRope;
+  points: Point[];
+  baseX: number;
+  baseY: number;
+  height: number;
+  phase: number;
+  amplitude: number;
+  omega: number;
+  currentBias: number;
+  impulse: number;
+  impulseVel: number;
+}
+
+interface AnemoneRig {
+  sprite: Sprite;
+  phase: number;
+  baseScaleX: number;
+  baseScaleY: number;
+}
+
+interface BubbleSlot {
+  particle: Particle;
+  active: boolean;
+  baseX: number;
+  y: number;
+  vy: number;
+  wobbleAmp: number;
+  wobbleFreq: number;
+  wobblePhase: number;
+  baseScale: number;
+  maxAlpha: number;
+}
+
+interface BubbleEmitter {
+  x: number;
+  y: number;
+  cooldown: number;
+  intervalMin: number;
+  intervalMax: number;
+  burstMin: number;
+  burstMax: number;
+}
+
+export class OceanScene {
+  readonly root: Container;
+  readonly farCreatureLayer: Container;
+  readonly nearCreatureLayer: Container;
+  readonly foodLayer: Container;
+  readonly overlayLayer: Container;
+
+  private readonly biome: BiomePlugin;
+  private readonly rng: () => number;
+
+  private readonly surfaceSprite: Sprite;
+  private readonly lightRays: LightRayRig[] = [];
+  private readonly farFishes: FarFishRig[] = [];
+  private readonly kelpStrands: KelpStrand[] = [];
+  private readonly anemones: AnemoneRig[] = [];
+  private readonly bubbleContainer: ParticleContainer;
+  private readonly bubblePool: BubbleSlot[] = [];
+  private readonly emitters: BubbleEmitter[] = [];
+  private readonly causticsA: Sprite;
+  private readonly causticsB: Sprite;
+  private readonly causticsLayer: Container;
+
+  private qualityLevel: 0 | 1 | 2 = 2;
+  private floraAccumSec = 0;
+  private activeBubbleCap = BUBBLE_POOL_SIZE;
+
+  constructor(biome: BiomePlugin, textures: OceanTextures) {
+    this.biome = biome;
+    this.rng = createRng(20261128);
+
+    this.root = new Container();
+    this.farCreatureLayer = new Container();
+    this.nearCreatureLayer = new Container();
+    this.foodLayer = new Container();
+    this.overlayLayer = new Container();
+
+    // L0: Water gradient background (stretched to 2400x1080 at x=-240)
+    const waterSprite = new Sprite(textures.water);
+    waterSprite.x = BG_X;
+    waterSprite.y = 0;
+    waterSprite.width = BG_W;
+    waterSprite.height = BG_H;
+    this.root.addChild(waterSprite);
+
+    // L1: Surface ripple belt at the top
+    this.surfaceSprite = new Sprite(textures.surface);
+    this.surfaceSprite.x = BG_X;
+    this.surfaceSprite.y = 0;
+    this.root.addChild(this.surfaceSprite);
+
+    // L2: 7 sunbeam light rays (additive blend, low-frequency alpha/sway oscillation)
+    const raysLayer = new Container();
+    const rayConfigs: [number, number, number, number][] = [
+      [120, 0.24, 1.05, 0.14],
+      [410, 0.18, 1.25, 0.16],
+      [710, 0.08, 1.35, 0.17],
+      [960, 0.0, 1.5, 0.18],
+      [1220, -0.08, 1.35, 0.16],
+      [1520, -0.17, 1.2, 0.14],
+      [1800, -0.24, 1.0, 0.11],
+    ];
+    for (let i = 0; i < rayConfigs.length; i++) {
+      const [rx, rot, scaleX, baseAlpha] = rayConfigs[i];
+      const sp = new Sprite(textures.lightRay);
+      sp.anchor.set(0.5, 0);
+      sp.x = rx;
+      sp.y = -20;
+      sp.scale.set(scaleX, 1.08);
+      sp.rotation = rot;
+      sp.blendMode = 'add';
+      sp.alpha = baseAlpha;
+      raysLayer.addChild(sp);
+      this.lightRays.push({
+        sprite: sp,
+        baseX: rx,
+        baseAlpha,
+        ampAlpha: 0.04,
+        freq: 0.35 + i * 0.07,
+        phase: i * 1.15,
+        baseRotation: rot,
+      });
+    }
+    this.root.addChild(raysLayer);
+
+    // L3: Far silhouette reef + 5 distant silhouette fish drifting slowly
+    const farReefLayer = new Container();
+    const farReefSprite = new Sprite(textures.farReef);
+    farReefSprite.x = BG_X;
+    farReefSprite.y = 0;
+    farReefLayer.addChild(farReefSprite);
+
+    const farFishSpecs: [number, number, number, 1 | -1, number][] = [
+      [340, 325, 0.72, -1, 18],
+      [430, 352, 0.85, -1, 16],
+      [1390, 275, 0.76, 1, 20],
+      [1120, 390, 0.58, -1, 14],
+      [760, 295, 0.64, 1, 15],
+    ];
+    for (let i = 0; i < farFishSpecs.length; i++) {
+      const [fx, fy, sc, dir, spd] = farFishSpecs[i];
+      const fsp = new Sprite(textures.farFish);
+      fsp.anchor.set(0.5, 0.5);
+      fsp.x = fx;
+      fsp.y = fy;
+      fsp.scale.set(sc * dir, sc);
+      fsp.alpha = 0.55;
+      farReefLayer.addChild(fsp);
+      this.farFishes.push({
+        sprite: fsp,
+        speed: spd,
+        dir,
+        baseY: fy,
+        bobPhase: i * 1.4,
+      });
+    }
+    this.root.addChild(farReefLayer);
+
+    // L4: Mid-ground reef (central rocky arch + purple/pink branching coral)
+    const midReefSprite = new Sprite(textures.midReef);
+    midReefSprite.x = BG_X;
+    midReefSprite.y = 0;
+    this.root.addChild(midReefSprite);
+
+    // L5: Far creature layer (schooling fish & distant swimmers behind the seabed/foreground rocks)
+    this.root.addChild(this.farCreatureLayer);
+
+    // L6: Sandy lavender seabed with seashells & orange starfish
+    const seabedSprite = new Sprite(textures.seabed);
+    seabedSprite.x = BG_X;
+    seabedSprite.y = 0;
+    this.root.addChild(seabedSprite);
+
+    // L7: Near reef (left/right foreground coral & rock clusters + anemones + mid-ground swaying kelp)
+    const nearReefLayer = new Container();
+    const nearLeftSprite = new Sprite(textures.nearLeft);
+    nearLeftSprite.x = BG_X;
+    nearLeftSprite.y = 0;
+    const nearRightSprite = new Sprite(textures.nearRight);
+    nearRightSprite.x = BG_X;
+    nearRightSprite.y = 0;
+    nearReefLayer.addChild(nearLeftSprite);
+    nearReefLayer.addChild(nearRightSprite);
+
+    // Interactive breathing anemones anchored around the shelter zones
+    const anemoneSpots: [number, number, number][] = [
+      [615, 785, 0.76],
+      [1710, 695, 0.88],
+    ];
+    for (let i = 0; i < anemoneSpots.length; i++) {
+      const [ax, ay, sc] = anemoneSpots[i];
+      const asp = new Sprite(textures.anemone);
+      asp.anchor.set(0.5, 0.82);
+      asp.x = ax;
+      asp.y = ay;
+      asp.scale.set(sc, sc);
+      nearReefLayer.addChild(asp);
+      this.anemones.push({
+        sprite: asp,
+        phase: i * 2.1,
+        baseScaleX: sc,
+        baseScaleY: sc,
+      });
+    }
+
+    // Swaying kelp strands in L7 (rooted at the bottom of the left/right rocks)
+    const midKelpSpecs: [number, number, number, number, number][] = [
+      [130, 865, 230, 10, 0],
+      [172, 875, 195, 10, 1],
+      [212, 882, 245, 10, 2],
+      [1290, 850, 210, 10, 1],
+      [1335, 860, 185, 10, 0],
+    ];
+    for (let i = 0; i < midKelpSpecs.length; i++) {
+      const [kx, ky, kh, ptsCount, texIdx] = midKelpSpecs[i];
+      const strand = this.createKelpStrand(
+        kx,
+        ky,
+        kh,
+        ptsCount,
+        textures.kelp[texIdx % textures.kelp.length],
+        i * 0.9,
+        13 + (i % 3) * 2,
+        1.15 + (i % 2) * 0.18,
+        1.5,
+      );
+      nearReefLayer.addChild(strand.rope);
+      this.kelpStrands.push(strand);
+    }
+    this.root.addChild(nearReefLayer);
+
+    // L8a: Food layer
+    this.root.addChild(this.foodLayer);
+
+    // L8b: Near creature layer (main fish, crabs, turtles, user drawings)
+    this.root.addChild(this.nearCreatureLayer);
+
+    // L9: Closest foreground kelp framing the bottom corners (in front of creatures)
+    const foreKelpLayer = new Container();
+    const foreKelpSpecs: [number, number, number, number, number][] = [
+      [48, 995, 260, 10, 0],
+      [92, 1010, 220, 10, 2],
+      [1825, 1005, 250, 10, 1],
+      [1872, 1020, 210, 10, 0],
+    ];
+    for (let i = 0; i < foreKelpSpecs.length; i++) {
+      const [kx, ky, kh, ptsCount, texIdx] = foreKelpSpecs[i];
+      const strand = this.createKelpStrand(
+        kx,
+        ky,
+        kh,
+        ptsCount,
+        textures.kelp[texIdx % textures.kelp.length],
+        2.4 + i * 1.1,
+        16,
+        1.25,
+        2.0,
+      );
+      strand.rope.tint = 0x8ad8a0;
+      foreKelpLayer.addChild(strand.rope);
+      this.kelpStrands.push(strand);
+    }
+    this.root.addChild(foreKelpLayer);
+
+    // L10: Rising bubbles (Pixi v8 ParticleContainer + preallocated 150 Particle pool)
+    this.bubbleContainer = new ParticleContainer({
+      texture: textures.bubble,
+      boundsArea: new Rectangle(BG_X, 0, BG_W, BG_H),
+      dynamicProperties: {
+        position: true,
+        scale: true,
+        rotation: false,
+        uvs: false,
+        color: true,
+      },
+    });
+    for (let i = 0; i < BUBBLE_POOL_SIZE; i++) {
+      const p = new Particle({
+        texture: textures.bubble,
+        anchorX: 0.5,
+        anchorY: 0.5,
+        x: -9999,
+        y: -9999,
+        scaleX: 0.25,
+        scaleY: 0.25,
+        alpha: 0,
+      });
+      this.bubbleContainer.addParticle(p);
+      this.bubblePool.push({
+        particle: p,
+        active: false,
+        baseX: 0,
+        y: -9999,
+        vy: 60,
+        wobbleAmp: 8,
+        wobbleFreq: 2,
+        wobblePhase: 0,
+        baseScale: 0.25,
+        maxAlpha: 0.75,
+      });
+    }
+    this.root.addChild(this.bubbleContainer);
+
+    // 5 periodic coral/vent bubble emitters across the reef
+    this.emitters.push(
+      { x: 265, y: 690, cooldown: 0.4, intervalMin: 1.4, intervalMax: 2.8, burstMin: 2, burstMax: 5 },
+      { x: 455, y: 625, cooldown: 1.1, intervalMin: 1.8, intervalMax: 3.4, burstMin: 2, burstMax: 4 },
+      { x: 1030, y: 760, cooldown: 0.8, intervalMin: 1.5, intervalMax: 3.0, burstMin: 3, burstMax: 6 },
+      { x: 1410, y: 685, cooldown: 1.6, intervalMin: 1.6, intervalMax: 3.2, burstMin: 2, burstMax: 5 },
+      { x: 1690, y: 650, cooldown: 0.5, intervalMin: 1.4, intervalMax: 2.9, burstMin: 2, burstMax: 5 },
+    );
+
+    // Seed initial ambient bubbles so the tank feels alive on frame 0
+    for (let i = 0; i < 24; i++) {
+      const em = this.emitters[i % this.emitters.length];
+      this.activateBubble(
+        em.x + randRange(this.rng, -35, 35),
+        randRange(this.rng, 140, em.y),
+        randRange(this.rng, 42, 78),
+      );
+    }
+
+    // L11: Subtle additive caustics shimmer
+    this.causticsLayer = new Container();
+    this.causticsA = new Sprite(textures.caustics);
+    this.causticsA.x = BG_X;
+    this.causticsA.y = 660;
+    this.causticsA.width = BG_W;
+    this.causticsA.height = 420;
+    this.causticsA.blendMode = 'add';
+    this.causticsA.alpha = 0.06;
+
+    this.causticsB = new Sprite(textures.caustics);
+    this.causticsB.x = BG_X;
+    this.causticsB.y = 660;
+    this.causticsB.width = BG_W;
+    this.causticsB.height = 420;
+    this.causticsB.blendMode = 'add';
+    this.causticsB.alpha = 0.045;
+
+    this.causticsLayer.addChild(this.causticsA);
+    this.causticsLayer.addChild(this.causticsB);
+    this.root.addChild(this.causticsLayer);
+
+    // L12: Overlay layer for selection rings, debug gizmos, or ripples
+    this.root.addChild(this.overlayLayer);
+  }
+
+  private createKelpStrand(
+    baseX: number,
+    baseY: number,
+    height: number,
+    pointCount: number,
+    texture: OceanTextures['kelp'][number],
+    phase: number,
+    amplitude: number,
+    omega: number,
+    currentBias: number,
+  ): KelpStrand {
+    const points: Point[] = new Array(pointCount);
+    const stepY = height / (pointCount - 1);
+    for (let i = 0; i < pointCount; i++) {
+      points[i] = new Point(0, -i * stepY);
+    }
+    const rope = new MeshRope({
+      texture,
+      points,
+      textureScale: 0,
+    });
+    rope.x = baseX;
+    rope.y = baseY;
+    rope.autoUpdate = false;
+
+    const strand: KelpStrand = {
+      rope,
+      points,
+      baseX,
+      baseY,
+      height,
+      phase,
+      amplitude,
+      omega,
+      currentBias,
+      impulse: 0,
+      impulseVel: 0,
+    };
+    this.applyKelpPoints(strand, 0);
+    return strand;
+  }
+
+  private applyKelpPoints(strand: KelpStrand, timeSec: number): void {
+    const pts = strand.points;
+    const n = pts.length;
+    for (let i = 0; i < n; i++) {
+      pts[i].x = kelpOffsetAt(
+        i,
+        n,
+        timeSec,
+        strand.phase,
+        strand.amplitude,
+        strand.omega,
+        strand.currentBias,
+        strand.impulse,
+      );
+    }
+    const geom = strand.rope.geometry as RopeGeometry;
+    geom.update();
+  }
+
+  private activateBubble(x: number, y: number, vy?: number): void {
+    for (let i = 0; i < this.activeBubbleCap; i++) {
+      const slot = this.bubblePool[i];
+      if (!slot.active) {
+        slot.active = true;
+        slot.baseX = x;
+        slot.y = y;
+        slot.vy = vy ?? randRange(this.rng, 45, 88);
+        slot.wobbleAmp = randRange(this.rng, 6, 16);
+        slot.wobbleFreq = randRange(this.rng, 1.6, 3.2);
+        slot.wobblePhase = randRange(this.rng, 0, Math.PI * 2);
+        slot.baseScale = randRange(this.rng, 0.14, 0.36);
+        slot.maxAlpha = randRange(this.rng, 0.5, 0.85);
+        slot.particle.x = x;
+        slot.particle.y = y;
+        slot.particle.scaleX = slot.baseScale;
+        slot.particle.scaleY = slot.baseScale;
+        slot.particle.alpha = slot.maxAlpha;
+        return;
+      }
+    }
+  }
+
+  spawnSplashBubbles(x: number, y: number, count: number): void {
+    const n = Math.min(count, 32);
+    for (let i = 0; i < n; i++) {
+      this.activateBubble(
+        x + randRange(this.rng, -24, 24),
+        y + randRange(this.rng, -18, 18),
+        randRange(this.rng, 65, 125),
+      );
+    }
+  }
+
+  setQualityLevel(level: 0 | 1 | 2): void {
+    this.qualityLevel = level;
+    this.causticsLayer.visible = level >= 1;
+    const nextCap = level === 0 ? Math.floor(BUBBLE_POOL_SIZE * 0.5) : BUBBLE_POOL_SIZE;
+    if (nextCap < this.activeBubbleCap) {
+      for (let i = nextCap; i < BUBBLE_POOL_SIZE; i++) {
+        const slot = this.bubblePool[i];
+        if (slot.active) {
+          slot.active = false;
+          slot.particle.alpha = 0;
+          slot.particle.y = -9999;
+        }
+      }
+    }
+    this.activeBubbleCap = nextCap;
+  }
+
+  update(dt: number, timeSec: number, creatures: readonly CreatureInstance[]): void {
+    const clampedDt = Math.min(dt, 0.1);
+
+    // L1: Subtle surface shimmer drift
+    this.surfaceSprite.x = BG_X + Math.sin(timeSec * 0.45) * 18;
+    this.surfaceSprite.scale.y = 1 + Math.sin(timeSec * 0.8) * 0.025;
+
+    // L2: Sunbeams gentle pulse & sway
+    for (let i = 0; i < this.lightRays.length; i++) {
+      const ray = this.lightRays[i];
+      const s = Math.sin(timeSec * ray.freq + ray.phase);
+      ray.sprite.alpha = ray.baseAlpha + s * ray.ampAlpha;
+      ray.sprite.rotation = ray.baseRotation + s * 0.018;
+    }
+
+    // L3: Distant silhouette fish cruise
+    const maxW = this.biome.worldWidth + 180;
+    for (let i = 0; i < this.farFishes.length; i++) {
+      const ff = this.farFishes[i];
+      ff.sprite.x += ff.speed * ff.dir * clampedDt;
+      ff.sprite.y = ff.baseY + Math.sin(timeSec * 1.1 + ff.bobPhase) * 6;
+      if (ff.dir === 1 && ff.sprite.x > maxW) {
+        ff.sprite.x = -180;
+      } else if (ff.dir === -1 && ff.sprite.x < -180) {
+        ff.sprite.x = maxW;
+      }
+    }
+
+    // L7: Anemone breathing oscillation
+    for (let i = 0; i < this.anemones.length; i++) {
+      const an = this.anemones[i];
+      const w = Math.sin(timeSec * 1.8 + an.phase);
+      an.sprite.scale.set(an.baseScaleX * (1 + w * 0.045), an.baseScaleY * (1 - w * 0.035));
+      an.sprite.rotation = Math.sin(timeSec * 1.2 + an.phase) * 0.04;
+    }
+
+    // L7 & L9: Kelp proximity spring impulses + vertex updates (throttled to 15Hz at quality 0)
+    for (let i = 0; i < this.kelpStrands.length; i++) {
+      const strand = this.kelpStrands[i];
+      const topY = strand.baseY - strand.height;
+
+      for (let c = 0; c < creatures.length; c++) {
+        const cr = creatures[c];
+        const dx = cr.pos.x - strand.baseX;
+        if (dx > -KELP_PROXIMITY_X && dx < KELP_PROXIMITY_X) {
+          const cy = cr.pos.y;
+          if (cy >= topY && cy <= strand.baseY) {
+            const weight = 1 - Math.abs(dx) / KELP_PROXIMITY_X;
+            const push = (cr.vel.x * 0.35 + (dx >= 0 ? -18 : 18)) * weight;
+            strand.impulseVel += push * clampedDt * 4;
+          }
+        }
+      }
+
+      // Damped harmonic oscillator: a = -k*x - c*v
+      const accel = -KELP_SPRING_K * strand.impulse - KELP_DAMPING * strand.impulseVel;
+      strand.impulseVel += accel * clampedDt;
+      strand.impulse += strand.impulseVel * clampedDt;
+      if (strand.impulse > 55) strand.impulse = 55;
+      else if (strand.impulse < -55) strand.impulse = -55;
+    }
+
+    this.floraAccumSec += clampedDt;
+    const floraStep = this.qualityLevel === 0 ? 1 / 15 : 0;
+    if (this.floraAccumSec >= floraStep) {
+      this.floraAccumSec = 0;
+      for (let i = 0; i < this.kelpStrands.length; i++) {
+        this.applyKelpPoints(this.kelpStrands[i], timeSec);
+      }
+    }
+
+    // L10: Periodic bubble emitters & rising particle simulation
+    for (let i = 0; i < this.emitters.length; i++) {
+      const em = this.emitters[i];
+      em.cooldown -= clampedDt;
+      if (em.cooldown <= 0) {
+        em.cooldown = randRange(this.rng, em.intervalMin, em.intervalMax);
+        const burst = Math.floor(randRange(this.rng, em.burstMin, em.burstMax + 0.99));
+        for (let b = 0; b < burst; b++) {
+          this.activateBubble(
+            em.x + randRange(this.rng, -14, 14),
+            em.y + randRange(this.rng, -10, 10),
+          );
+        }
+      }
+    }
+
+    const ceilingY = 75;
+    for (let i = 0; i < this.activeBubbleCap; i++) {
+      const slot = this.bubblePool[i];
+      if (!slot.active) continue;
+      slot.y -= slot.vy * clampedDt;
+      if (slot.y <= ceilingY) {
+        slot.active = false;
+        slot.particle.alpha = 0;
+        slot.particle.y = -9999;
+        continue;
+      }
+      const wobble = Math.sin(timeSec * slot.wobbleFreq + slot.wobblePhase) * slot.wobbleAmp;
+      slot.particle.x = slot.baseX + wobble;
+      slot.particle.y = slot.y;
+      if (slot.y < 180) {
+        slot.particle.alpha = slot.maxAlpha * Math.max(0, (slot.y - ceilingY) / 105);
+      }
+    }
+
+    // L11: Caustics counter-drift
+    if (this.causticsLayer.visible) {
+      this.causticsA.x = BG_X + Math.sin(timeSec * 0.55) * 32;
+      this.causticsA.alpha = 0.055 + Math.sin(timeSec * 0.9) * 0.015;
+      this.causticsB.x = BG_X - Math.cos(timeSec * 0.42) * 28;
+    }
+  }
+
+  destroy(): void {
+    this.root.destroy({ children: true });
+  }
+}

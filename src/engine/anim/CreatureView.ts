@@ -1,0 +1,199 @@
+import { Container, Graphics, MeshPlane, type Texture } from 'pixi.js';
+import type { CreatureInstance } from '../../types/world';
+import { clamp, lerp, lerpAngle, normalizeAngle } from '../core/vec2';
+import { depthScale } from '../sim/behaviors';
+import {
+  applySpineToPlaneVertices,
+  computeSpinePoints,
+  computeSquashScaleX,
+  type SpinePoint,
+} from './spineMath';
+
+const MAX_TURN_BEND_RAD = (32 * Math.PI) / 180;
+
+function lerpTint(z: number): number {
+  // Atmospheric underwater tint: #6AA8D8 at z=0 -> #FFFFFF at z=1
+  const t = clamp(0.45 + 0.55 * z, 0, 1);
+  const r = Math.round(lerp(0x6a, 0xff, t));
+  const g = Math.round(lerp(0xa8, 0xff, t));
+  const b = Math.round(lerp(0xd8, 0xff, t));
+  return (r << 16) | (g << 8) | b;
+}
+
+export class CreatureView {
+  readonly id: string;
+  readonly container: Container;
+  private readonly mesh: MeshPlane;
+  private readonly selectionRing: Graphics;
+  private readonly cols: number;
+  private readonly rows: number;
+  private readonly baseWidth: number;
+  private readonly baseHeight: number;
+  private readonly spineBuf: SpinePoint[] = [];
+  private readonly isWalker: boolean;
+  private lastLayerFar = false;
+
+  constructor(creature: CreatureInstance, texture: Texture) {
+    this.id = creature.record.id;
+    this.container = new Container();
+
+    const rig = creature.species.meshRig;
+    this.isWalker = rig.deformMode === 'walk-bob';
+    this.cols = Math.max(4, rig.cols);
+    this.rows = Math.max(2, rig.rows);
+
+    this.baseWidth = Math.max(24, creature.species.sizePx);
+    this.baseHeight = Math.max(16, this.baseWidth / Math.max(0.3, creature.species.aspectRatio));
+
+    this.mesh = new MeshPlane({
+      texture,
+      verticesX: this.cols,
+      verticesY: this.rows,
+    });
+    // Center PlaneGeometry around (0, 0) instead of (0..width, 0..height)
+    this.mesh.autoResize = false;
+    this.container.addChild(this.mesh);
+
+    this.selectionRing = new Graphics();
+    this.selectionRing.circle(0, 0, Math.max(this.baseWidth, this.baseHeight) * 0.62);
+    this.selectionRing.stroke({ width: 3, color: 0xffffff, alpha: 0.9 });
+    this.selectionRing.visible = false;
+    this.container.addChild(this.selectionRing);
+  }
+
+  get inFarLayer(): boolean {
+    return this.lastLayerFar;
+  }
+
+  setInFarLayer(far: boolean): void {
+    this.lastLayerFar = far;
+  }
+
+  update(c: CreatureInstance, alpha: number, timeSec: number, selected: boolean): void {
+    const px = lerp(c.prevPos.x, c.pos.x, alpha);
+    const py = lerp(c.prevPos.y, c.pos.y, alpha);
+    const heading = lerpAngle(c.prevHeadingRad, c.headingRad, alpha);
+    const dScale = depthScale(c.z) * (c.record.scale || 1);
+
+    this.container.position.set(px, py);
+    this.container.alpha = c.spawnAlpha;
+
+    // Eat pulse + depth scale
+    const eatPulse = c.eatAnimTimer > 0 ? 1 + 0.08 * Math.sin((c.eatAnimTimer / 0.3) * Math.PI) : 1;
+
+    // Squash-turn X scale
+    const squashX =
+      c.flipProgress > 0
+        ? computeSquashScaleX(c.flipProgress, c.facing, c.targetFacing)
+        : c.facing;
+    this.container.scale.set(squashX * dScale * eatPulse, dScale * eatPulse);
+
+    // Rotation: when facing left (-1), subtract PI so the fish doesn't flip upside down
+    if (this.isWalker) {
+      this.container.rotation = heading;
+    } else {
+      const visualFacing = squashX >= 0 ? 1 : -1;
+      const localAngle = visualFacing === 1 ? heading : normalizeAngle(heading - Math.PI);
+      this.container.rotation = clamp(localAngle, -0.55, 0.55);
+    }
+
+    // Atmospheric tint (darken slightly at mid-squash for 2.5D illusion)
+    const squashDarken = c.flipProgress > 0 ? 1 - 0.15 * Math.sin(c.flipProgress * Math.PI) : 1;
+    const baseTint = lerpTint(c.z);
+    if (squashDarken < 0.99) {
+      const r = Math.round(((baseTint >> 16) & 0xff) * squashDarken);
+      const g = Math.round(((baseTint >> 8) & 0xff) * squashDarken);
+      const b = Math.round((baseTint & 0xff) * squashDarken);
+      this.mesh.tint = (r << 16) | (g << 8) | b;
+    } else {
+      this.mesh.tint = baseTint;
+    }
+
+    // Selection ring pulse
+    this.selectionRing.visible = selected;
+    if (selected) {
+      const pulse = 1 + 0.07 * Math.sin(timeSec * 5);
+      this.selectionRing.scale.set(pulse);
+      this.selectionRing.alpha = 0.65 + 0.3 * Math.sin(timeSec * 5);
+    }
+
+    // Deform mesh vertices in-place
+    const { buffer } = this.mesh.geometry.getAttribute('aPosition');
+    const verts = buffer.data as Float32Array;
+    if (this.isWalker) {
+      this.deformWalker(verts, c);
+    } else if (c.species.meshRig.deformMode === 'rigid') {
+      this.deformRigid(verts);
+    } else {
+      const rig = c.species.meshRig;
+      const tailAmp = rig.tailAmp * (1 + c.tailKick * 0.5) * (c.state === 'idle' ? 0.45 : 1);
+      // Turn C-bend: project angularVel into local frame (flip sign when facing left)
+      const visualFacing = squashX >= 0 ? 1 : -1;
+      const turnBend = clamp(-c.angularVel * 0.25 * visualFacing, -MAX_TURN_BEND_RAD, MAX_TURN_BEND_RAD);
+      computeSpinePoints({
+        length: this.baseWidth,
+        cols: this.cols,
+        phase: c.animPhase,
+        tailAmp,
+        uHinge: rig.uHinge,
+        turnBendRad: turnBend,
+        out: this.spineBuf,
+      });
+      applySpineToPlaneVertices(
+        verts,
+        this.cols,
+        this.rows,
+        this.baseWidth,
+        this.baseHeight,
+        this.spineBuf,
+      );
+    }
+    buffer.update();
+  }
+
+  private deformRigid(verts: Float32Array): void {
+    for (let r = 0; r < this.rows; r++) {
+      const v = this.rows > 1 ? r / (this.rows - 1) - 0.5 : 0;
+      for (let c = 0; c < this.cols; c++) {
+        const u = this.cols > 1 ? c / (this.cols - 1) - 0.5 : 0;
+        const idx = (r * this.cols + c) * 2;
+        verts[idx] = u * this.baseWidth;
+        verts[idx + 1] = v * this.baseHeight;
+      }
+    }
+  }
+
+  private deformWalker(verts: Float32Array, c: CreatureInstance): void {
+    const speedRatio = clamp(Math.abs(c.vel.x) / Math.max(1, c.species.locomotion.cruiseSpeed), 0, 1.5);
+    const bodyBob = Math.sin(c.animPhase * 2) * 2.2 * speedRatio;
+    const legLift = 5.5 * speedRatio;
+
+    for (let r = 0; r < this.rows; r++) {
+      const vNorm = this.rows > 1 ? r / (this.rows - 1) : 0.5;
+      const isBottom = vNorm > 0.65;
+      const isTop = vNorm < 0.25;
+      for (let col = 0; col < this.cols; col++) {
+        const uNorm = this.cols > 1 ? col / (this.cols - 1) : 0.5;
+        const idx = (r * this.cols + col) * 2;
+        let x = (uNorm - 0.5) * this.baseWidth;
+        let y = (vNorm - 0.5) * this.baseHeight + bodyBob;
+
+        if (isBottom) {
+          // Alternating left/right leg scuttle wave
+          const sideSign = col % 2 === 0 ? 1 : -1;
+          y -= Math.max(0, Math.sin(c.animPhase + sideSign * Math.PI * 0.5)) * legLift;
+          x += Math.cos(c.animPhase + sideSign * Math.PI * 0.5) * 2.5 * speedRatio;
+        } else if (isTop && (uNorm < 0.28 || uNorm > 0.72)) {
+          // Subtle claw snip animation on top corners
+          y += Math.sin(c.animPhase * 0.5 + (uNorm < 0.5 ? 0 : 1.2)) * 1.8;
+        }
+        verts[idx] = x;
+        verts[idx + 1] = y;
+      }
+    }
+  }
+
+  destroy(): void {
+    this.container.destroy({ children: true });
+  }
+}

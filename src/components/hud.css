@@ -1,0 +1,26 @@
+.np-hud { position: absolute; inset: 0; pointer-events: none; font-family: system-ui, 'Noto Sans KR', sans-serif; color: #fff; }
+.np-hud-fade { transition: opacity 0.5s ease; }
+.np-hud button { pointer-events: auto; min-width: 48px; min-height: 48px; font-size: 16px; border: 0; border-radius: 24px; padding: 0 16px; cursor: pointer; color: #fff; background: rgba(8, 50, 80, 0.55); backdrop-filter: blur(6px); }
+.np-hud button[aria-pressed='true'], .np-hud button.active { background: rgba(255, 190, 60, 0.9); color: #123; }
+.np-top-left { position: absolute; top: 16px; left: 16px; display: flex; gap: 4px; pointer-events: auto; }
+.np-top-right { position: absolute; top: 16px; right: 16px; display: flex; gap: 8px; align-items: center; }
+.np-badge { pointer-events: none; background: rgba(8, 50, 80, 0.55); border-radius: 24px; padding: 12px 16px; font-size: 16px; }
+.np-dock { position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); display: flex; gap: 12px; }
+.np-clear-menu { position: absolute; bottom: 76px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 8px; }
+.np-toast { position: absolute; bottom: 90px; left: 50%; transform: translateX(-50%); display: flex; gap: 12px; align-items: center; background: rgba(8, 30, 50, 0.85); padding: 8px 8px 8px 20px; border-radius: 28px; pointer-events: auto; }
+.np-kiosk-zone { position: absolute; right: 0; bottom: 0; width: 96px; height: 96px; pointer-events: auto; background: transparent; }
+.np-gallery-overlay { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; background: rgba(6, 30, 60, 0.82); pointer-events: auto; text-align: center; padding: 24px; }
+.np-gallery-overlay h2 { margin: 0; font-size: 32px; }
+.np-palette { position: absolute; left: 0; right: 0; bottom: 0; height: 30vh; background: rgba(6, 36, 64, 0.88); backdrop-filter: blur(8px); border-radius: 24px 24px 0 0; padding: 12px 20px; display: flex; flex-direction: column; gap: 10px; pointer-events: auto; }
+.np-palette-tabs { display: flex; gap: 8px; }
+.np-palette-grid { display: flex; gap: 12px; overflow-x: auto; padding-bottom: 8px; }
+.np-card { flex: 0 0 auto; width: 132px; background: rgba(255, 255, 255, 0.12); border-radius: 16px; padding: 10px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.np-card-swatch { width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; font-size: 28px; }
+.np-card-name { font-size: 16px; font-weight: 600; }
+.np-stepper { display: flex; align-items: center; gap: 6px; }
+.np-stepper button { min-width: 48px; padding: 0; }
+.np-bubble { position: absolute; left: 0; top: 0; pointer-events: none; will-change: transform; }
+.np-bubble-inner { transform: translate(-50%, -115%); background: rgba(255, 255, 255, 0.96); color: #12304a; border-radius: 16px; padding: 12px 14px; width: 220px; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25); pointer-events: auto; display: flex; flex-direction: column; gap: 6px; }
+.np-bubble-inner button { min-height: 48px; border-radius: 24px; border: 0; background: #2a9df4; color: #fff; font-size: 16px; cursor: pointer; }
+.np-bubble-inner .np-bubble-close { background: transparent; color: #12304a; position: absolute; right: 4px; top: 0; min-height: 48px; min-width: 48px; font-size: 20px; }
+@media (prefers-reduced-motion: reduce) { .np-hud-fade { transition: none; } }

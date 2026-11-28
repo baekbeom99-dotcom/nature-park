@@ -1,0 +1,181 @@
+import { useEffect, useRef, useState } from 'react';
+import type { CreatureRecord, SpeciesDefinition } from '../types/world';
+import { useUiStore } from '../state/uiStore';
+import type { WorldPort } from './worldPort';
+import { CreaturePalette } from './CreaturePalette';
+import './hud.css';
+
+export const HUD_IDLE_MS = 5000;
+export const KIOSK_LONGPRESS_MS = 1000;
+
+export interface ObservationHUDProps {
+  world: WorldPort;
+  species: SpeciesDefinition[];
+  myDrawings?: CreatureRecord[];
+  getCanvas?: () => HTMLCanvasElement | null;
+}
+
+export function ObservationHUD({ world, species, myDrawings, getCanvas }: ObservationHUDProps) {
+  const mode = useUiStore((s) => s.mode);
+  const hudVisible = useUiStore((s) => s.hudVisible);
+  const feedMode = useUiStore((s) => s.feedMode);
+  const paletteOpen = useUiStore((s) => s.paletteOpen);
+  const kioskMode = useUiStore((s) => s.kioskMode);
+  const populationTotal = useUiStore((s) => s.populationTotal);
+  const undoToast = useUiStore((s) => s.undoToast);
+  const [clearMenu, setClearMenu] = useState(false);
+  const longPress = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // 5초 무조작 시 HUD 페이드
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    const arm = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        const s = useUiStore.getState();
+        if (s.mode === 'observation' && !s.paletteOpen) s.setHudVisible(false);
+      }, HUD_IDLE_MS);
+    };
+    const onActivity = () => {
+      if (!useUiStore.getState().hudVisible) useUiStore.getState().setHudVisible(true);
+      arm();
+    };
+    const evts = ['pointermove', 'pointerdown', 'keydown'] as const;
+    evts.forEach((e) => window.addEventListener(e, onActivity));
+    arm();
+    return () => {
+      clearTimeout(timer);
+      evts.forEach((e) => window.removeEventListener(e, onActivity));
+    };
+  }, []);
+
+  // 월드 이벤트 구독 (개체 수 배지)
+  useEffect(() => {
+    if (!world.onEvent) return;
+    return world.onEvent((e) => {
+      if (e.type === 'POPULATION_CHANGED') useUiStore.getState().setPopulation(e.totalCount, e.bySpecies);
+    });
+  }, [world]);
+
+  // Undo 토스트 5초 만료
+  useEffect(() => {
+    if (!undoToast) return;
+    const ms = Math.max(0, undoToast.expiresAt - Date.now());
+    const t = setTimeout(() => useUiStore.getState().clearUndoToast(), ms);
+    return () => clearTimeout(t);
+  }, [undoToast]);
+
+  const switchMode = (next: 'observation' | 'gallery') => {
+    if (next === mode) return;
+    useUiStore.getState().setMode(next);
+    world.enqueue({ type: 'SET_TIME_SCALE', timeScale: next === 'gallery' ? 0 : 1 });
+    setClearMenu(false);
+  };
+
+  const clear = (scope: 'presets-only' | 'all-to-archive') => {
+    world.enqueue({ type: 'ARCHIVE_OR_CLEAR', scope });
+    useUiStore.getState().showUndoToast(
+      scope === 'presets-only' ? '기본 생물을 정리했어요' : '모든 생물을 보관함으로 옮겼어요',
+      5000,
+    );
+    setClearMenu(false);
+  };
+
+  const undoClear = () => {
+    world.enqueue({ type: 'RESTORE_LAST_CLEAR' });
+    useUiStore.getState().clearUndoToast();
+  };
+
+  const screenshot = () => {
+    const canvas = getCanvas?.();
+    if (!canvas) return;
+    const a = document.createElement('a');
+    a.href = canvas.toDataURL('image/png');
+    a.download = `nature-park-${Date.now()}.png`;
+    a.click();
+  };
+
+  const fullscreen = () => {
+    if (document.fullscreenElement) void document.exitFullscreen?.();
+    else void document.documentElement.requestFullscreen?.();
+  };
+
+  const startLongPress = () => {
+    longPress.current = setTimeout(() => useUiStore.getState().setKioskMode(false), KIOSK_LONGPRESS_MS);
+  };
+  const cancelLongPress = () => {
+    if (longPress.current) clearTimeout(longPress.current);
+    longPress.current = null;
+  };
+
+  if (kioskMode) {
+    return (
+      <div className="np-hud">
+        <div
+          className="np-kiosk-zone"
+          data-testid="kiosk-zone"
+          onPointerDown={startLongPress}
+          onPointerUp={cancelLongPress}
+          onPointerLeave={cancelLongPress}
+          onPointerCancel={cancelLongPress}
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div className="np-hud">
+      <div className="np-hud-fade" data-testid="hud-root" style={{ opacity: hudVisible ? 1 : 0.15 }}>
+        <div className="np-top-left" role="group" aria-label="모드 전환">
+          <button aria-pressed={mode === 'observation'} onClick={() => switchMode('observation')}>관찰</button>
+          <button aria-pressed={mode === 'gallery'} onClick={() => switchMode('gallery')}>갤러리</button>
+        </div>
+
+        <div className="np-top-right">
+          <span className="np-badge" aria-label="생물 수">🐟 {populationTotal}</span>
+          <button aria-label="스크린샷" onClick={screenshot}>📷</button>
+          <button aria-label="전체화면" onClick={fullscreen}>⛶</button>
+        </div>
+
+        {mode === 'observation' && (
+          <>
+            <div className="np-dock">
+              <button aria-pressed={feedMode} onClick={() => useUiStore.getState().toggleFeedMode()}>
+                🍤 먹이 주기
+              </button>
+              <button aria-pressed={paletteOpen} onClick={() => useUiStore.getState().togglePalette()}>
+                🐠 생물 팔레트
+              </button>
+              <button onClick={() => setClearMenu((v) => !v)}>🧹 화면 정리</button>
+            </div>
+            {clearMenu && (
+              <div className="np-clear-menu" role="menu">
+                <button role="menuitem" onClick={() => clear('presets-only')}>기본 생물만 정리</button>
+                <button role="menuitem" onClick={() => clear('all-to-archive')}>전부 보관함으로</button>
+              </div>
+            )}
+          </>
+        )}
+      </div>
+
+      {undoToast && (
+        <div className="np-toast" role="status">
+          <span>{undoToast.message}</span>
+          <button onClick={undoClear}>되돌리기</button>
+        </div>
+      )}
+
+      {mode === 'observation' && paletteOpen && (
+        <CreaturePalette world={world} species={species} myDrawings={myDrawings} />
+      )}
+
+      {mode === 'gallery' && (
+        <div className="np-gallery-overlay" data-testid="gallery-overlay">
+          <h2>🎨 갤러리 (준비 중)</h2>
+          <p>곧 도안에 색칠하거나, 종이에 그린 그림을 사진으로 찍어 바다에 풀어 줄 수 있어요.</p>
+          <button onClick={() => switchMode('observation')}>바다로 돌아가기</button>
+        </div>
+      )}
+    </div>
+  );
+}
