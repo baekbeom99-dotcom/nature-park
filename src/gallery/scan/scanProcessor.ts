@@ -178,10 +178,9 @@ export async function processScannedCanvas(
     thumbCtx.drawImage(outCanvas, 0, 0, 128, 128);
   }
 
-  const [textureBlob, thumbBlob] = await Promise.all([
-    canvasToBlob(outCanvas),
-    canvasToBlob(thumbCanvas),
-  ]);
+  const [textureBlob, thumbBlob] = outCtx
+    ? await Promise.all([canvasToBlob(outCanvas), canvasToBlob(thumbCanvas)])
+    : [new Blob([], { type: 'image/png' }), new Blob([], { type: 'image/png' })];
 
   return {
     status: 'ok',
