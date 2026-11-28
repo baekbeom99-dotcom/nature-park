@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Texture } from 'pixi.js';
 import { getBiomeBundle } from './biomes/registry';
+import { COLORING_TEMPLATES } from './gallery/templates';
 import { SimulationWorld } from './engine/sim/SimulationWorld';
 import type { RenderSystem } from './engine/render/RenderSystem';
 import { LocalCreatureRepository } from './storage/localCreatureRepository';
@@ -238,13 +239,15 @@ export default function App() {
 
   const handleSubmitDrawing = useCallback(
     async (drawing: SubmittedDrawing & { source?: 'digital' | 'scan' }) => {
+      const tpl = COLORING_TEMPLATES.find((t) => t.id === drawing.templateId);
+      const targetBiome: BiomeId = tpl?.biomeId ?? currentBiome;
       const id = `student-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
       const record: CreatureRecord = {
         id,
         schemaVersion: 1,
         speciesId: drawing.speciesId,
         templateId: drawing.templateId,
-        biomeId: 'ocean',
+        biomeId: targetBiome,
         nickname: drawing.nickname,
         studentName: drawing.studentName || undefined,
         source: drawing.source ?? 'digital',
@@ -255,11 +258,6 @@ export default function App() {
         roomId: classroomRoomId ?? undefined,
       };
 
-      // Switch to ocean if drawing an ocean template while on another biome
-      if (currentBiome !== 'ocean') {
-        setCurrentBiome('ocean');
-      }
-
       const customTexture = Texture.from(drawing.textureCanvas);
       renderSystemRef.current?.registerCreatureTexture(id, customTexture);
       renderSystemRef.current?.registerCreatureTexture(`tex:${id}`, customTexture);
@@ -267,15 +265,19 @@ export default function App() {
       try {
         await syncRepo.save(record, { texture: drawing.textureBlob, thumb: drawing.thumbBlob });
       } catch {
-        // Keep swimming even if IndexedDB blocks persistence
+        // Keep moving even if IndexedDB blocks persistence
       }
 
-      world.enqueue({
-        type: 'SPAWN_CREATURES',
-        records: [record],
-        at: { normX: 0.5, normY: 0.36 },
-        entry: 'bubble-pop',
-      });
+      if (currentBiome !== targetBiome) {
+        setCurrentBiome(targetBiome);
+      } else {
+        world.enqueue({
+          type: 'SPAWN_CREATURES',
+          records: [record],
+          at: { normX: 0.5, normY: targetBiome === 'ocean' ? 0.36 : 0.72 },
+          entry: 'bubble-pop',
+        });
+      }
     },
     [syncRepo, world, currentBiome, classroomRoomId],
   );

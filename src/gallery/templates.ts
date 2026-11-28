@@ -1,5 +1,8 @@
+import type { BiomeId } from '../types/world';
+
 export interface ColoringTemplateMeta {
   id: string;
+  biomeId: BiomeId;
   nameKo: string;
   speciesId: string;
   emoji: string;
@@ -10,6 +13,7 @@ export interface ColoringTemplateMeta {
 export const COLORING_TEMPLATES: ColoringTemplateMeta[] = [
   {
     id: 'tpl-blue-tang',
+    biomeId: 'ocean',
     nameKo: '블루탱',
     speciesId: 'blue-tang',
     emoji: '🐠',
@@ -18,6 +22,7 @@ export const COLORING_TEMPLATES: ColoringTemplateMeta[] = [
   },
   {
     id: 'tpl-butterfly-fish',
+    biomeId: 'ocean',
     nameKo: '나비고기',
     speciesId: 'butterfly-fish',
     emoji: '🐡',
@@ -26,6 +31,7 @@ export const COLORING_TEMPLATES: ColoringTemplateMeta[] = [
   },
   {
     id: 'tpl-sea-turtle',
+    biomeId: 'ocean',
     nameKo: '바다거북',
     speciesId: 'sea-turtle',
     emoji: '🐢',
@@ -34,6 +40,7 @@ export const COLORING_TEMPLATES: ColoringTemplateMeta[] = [
   },
   {
     id: 'tpl-pufferfish',
+    biomeId: 'ocean',
     nameKo: '복어',
     speciesId: 'pufferfish',
     emoji: '🐡',
@@ -42,6 +49,7 @@ export const COLORING_TEMPLATES: ColoringTemplateMeta[] = [
   },
   {
     id: 'tpl-baby-whale',
+    biomeId: 'ocean',
     nameKo: '아기 고래',
     speciesId: 'baby-whale',
     emoji: '🐳',
@@ -50,11 +58,48 @@ export const COLORING_TEMPLATES: ColoringTemplateMeta[] = [
   },
   {
     id: 'tpl-crab',
+    biomeId: 'ocean',
     nameKo: '바다 꽃게',
     speciesId: 'crab',
     emoji: '🦀',
     accentColor: '#F97316',
     defaultNickname: '내 꽃게',
+  },
+  {
+    id: 'tpl-rabbit',
+    biomeId: 'grassland',
+    nameKo: '아기 토끼',
+    speciesId: 'rabbit',
+    emoji: '🐰',
+    accentColor: '#F9A8D4',
+    defaultNickname: '내 토끼',
+  },
+  {
+    id: 'tpl-deer',
+    biomeId: 'grassland',
+    nameKo: '꽃사슴',
+    speciesId: 'deer',
+    emoji: '🦌',
+    accentColor: '#D97706',
+    defaultNickname: '내 꽃사슴',
+  },
+  {
+    id: 'tpl-fox',
+    biomeId: 'grassland',
+    nameKo: '붉은 여우',
+    speciesId: 'fox',
+    emoji: '🦊',
+    accentColor: '#EA580C',
+    defaultNickname: '내 여우',
+  },
+  {
+    id: 'tpl-butterfly',
+    biomeId: 'grassland',
+    nameKo: '노랑 나비',
+    speciesId: 'butterfly',
+    emoji: '🦋',
+    accentColor: '#FACC15',
+    defaultNickname: '내 나비',
   },
 ];
 
@@ -349,6 +394,192 @@ function drawTemplateCrab(maskCtx: CanvasRenderingContext2D, outCtx: CanvasRende
   drawFaceDetails(outCtx, s, 300, 248, 14, 256, 266);
 }
 
+function drawTemplateRabbit(
+  maskCtx: CanvasRenderingContext2D,
+  outCtx: CanvasRenderingContext2D,
+  s: number,
+): void {
+  const lw = 7.5 * s;
+  // Region 1: Fluffy cotton tail
+  paintRegion(maskCtx, outCtx, 1, (c) => {
+    c.beginPath();
+    c.arc(108 * s, 304 * s, 38 * s, 0, Math.PI * 2);
+  }, lw);
+  // Region 2: Back long ear
+  paintRegion(maskCtx, outCtx, 2, (c) => {
+    c.beginPath();
+    c.ellipse(276 * s, 118 * s, 26 * s, 72 * s, -0.22, 0, Math.PI * 2);
+  }, lw);
+  // Region 3: Plump rounded body
+  paintRegion(maskCtx, outCtx, 3, (c) => {
+    c.beginPath();
+    c.ellipse(222 * s, 314 * s, 118 * s, 88 * s, 0, 0, Math.PI * 2);
+  }, lw);
+  // Region 4: Front feet
+  paintRegion(maskCtx, outCtx, 4, (c) => {
+    c.beginPath();
+    c.ellipse(166 * s, 392 * s, 34 * s, 22 * s, 0, 0, Math.PI * 2);
+  }, lw);
+  paintRegion(maskCtx, outCtx, 4, (c) => {
+    c.beginPath();
+    c.ellipse(298 * s, 392 * s, 34 * s, 22 * s, 0, 0, Math.PI * 2);
+  }, lw);
+  // Region 5: Round head
+  paintRegion(maskCtx, outCtx, 5, (c) => {
+    c.beginPath();
+    c.ellipse(330 * s, 236 * s, 86 * s, 78 * s, 0, 0, Math.PI * 2);
+  }, lw);
+  // Region 6: Front long ear + inner ear
+  paintRegion(maskCtx, outCtx, 6, (c) => {
+    c.beginPath();
+    c.ellipse(326 * s, 116 * s, 28 * s, 76 * s, 0.14, 0, Math.PI * 2);
+  }, lw);
+  drawFaceDetails(outCtx, s, 366, 224, 13, 384, 246);
+}
+
+function drawTemplateDeer(
+  maskCtx: CanvasRenderingContext2D,
+  outCtx: CanvasRenderingContext2D,
+  s: number,
+): void {
+  const lw = 7.5 * s;
+  // Region 1: Legs
+  for (const lx of [154, 198, 286, 330]) {
+    paintRegion(maskCtx, outCtx, 1, (c) => {
+      c.beginPath();
+      c.roundRect((lx - 14) * s, 326 * s, 28 * s, 96 * s, 12 * s);
+    }, lw);
+  }
+  // Region 2: Tail
+  paintRegion(maskCtx, outCtx, 2, (c) => {
+    c.beginPath();
+    c.ellipse(104 * s, 272 * s, 30 * s, 18 * s, -0.45, 0, Math.PI * 2);
+  }, lw);
+  // Region 3: Body
+  paintRegion(maskCtx, outCtx, 3, (c) => {
+    c.beginPath();
+    c.ellipse(238 * s, 294 * s, 124 * s, 72 * s, 0, 0, Math.PI * 2);
+  }, lw);
+  // Region 4: Cute fawn spots on back
+  for (const [sx, sy, sr] of [[190, 268, 16], [234, 256, 18], [274, 274, 15]]) {
+    paintRegion(maskCtx, outCtx, 4, (c) => {
+      c.beginPath();
+      c.arc(sx * s, sy * s, sr * s, 0, Math.PI * 2);
+    }, lw * 0.7);
+  }
+  // Region 5: Neck & Head
+  paintRegion(maskCtx, outCtx, 5, (c) => {
+    c.beginPath();
+    c.ellipse(344 * s, 196 * s, 72 * s, 64 * s, 0, 0, Math.PI * 2);
+  }, lw);
+  // Region 6: Cute antlers
+  paintRegion(maskCtx, outCtx, 6, (c) => {
+    c.beginPath();
+    c.roundRect(310 * s, 86 * s, 18 * s, 66 * s, 8 * s);
+  }, lw);
+  paintRegion(maskCtx, outCtx, 6, (c) => {
+    c.beginPath();
+    c.roundRect(356 * s, 86 * s, 18 * s, 66 * s, 8 * s);
+  }, lw);
+  drawFaceDetails(outCtx, s, 376, 188, 12, 392, 206);
+}
+
+function drawTemplateFox(
+  maskCtx: CanvasRenderingContext2D,
+  outCtx: CanvasRenderingContext2D,
+  s: number,
+): void {
+  const lw = 7.5 * s;
+  // Region 1: Big fluffy tail
+  paintRegion(maskCtx, outCtx, 1, (c) => {
+    c.beginPath();
+    c.ellipse(116 * s, 292 * s, 78 * s, 44 * s, -0.32, 0, Math.PI * 2);
+  }, lw);
+  // Region 2: Tail tip
+  paintRegion(maskCtx, outCtx, 2, (c) => {
+    c.beginPath();
+    c.arc(62 * s, 272 * s, 32 * s, 0, Math.PI * 2);
+  }, lw);
+  // Region 3: Body
+  paintRegion(maskCtx, outCtx, 3, (c) => {
+    c.beginPath();
+    c.ellipse(244 * s, 316 * s, 108 * s, 76 * s, 0, 0, Math.PI * 2);
+  }, lw);
+  // Region 4: Pointy cute ears
+  paintRegion(maskCtx, outCtx, 4, (c) => {
+    c.beginPath();
+    c.moveTo(276 * s, 190 * s);
+    c.lineTo(298 * s, 108 * s);
+    c.lineTo(344 * s, 174 * s);
+    c.closePath();
+  }, lw);
+  paintRegion(maskCtx, outCtx, 4, (c) => {
+    c.beginPath();
+    c.moveTo(340 * s, 174 * s);
+    c.lineTo(382 * s, 112 * s);
+    c.lineTo(398 * s, 196 * s);
+    c.closePath();
+  }, lw);
+  // Region 5: Chubby fox head
+  paintRegion(maskCtx, outCtx, 5, (c) => {
+    c.beginPath();
+    c.ellipse(342 * s, 232 * s, 84 * s, 68 * s, 0, 0, Math.PI * 2);
+  }, lw);
+  // Region 6: Cream tummy / cheek patch
+  paintRegion(maskCtx, outCtx, 6, (c) => {
+    c.beginPath();
+    c.ellipse(358 * s, 260 * s, 56 * s, 34 * s, 0, 0, Math.PI * 2);
+  }, lw * 0.8);
+  drawFaceDetails(outCtx, s, 372, 220, 12, 392, 240);
+}
+
+function drawTemplateButterfly(
+  maskCtx: CanvasRenderingContext2D,
+  outCtx: CanvasRenderingContext2D,
+  s: number,
+): void {
+  const lw = 7.5 * s;
+  // Region 1: Upper wings
+  paintRegion(maskCtx, outCtx, 1, (c) => {
+    c.beginPath();
+    c.ellipse(154 * s, 194 * s, 104 * s, 78 * s, -0.35, 0, Math.PI * 2);
+  }, lw);
+  paintRegion(maskCtx, outCtx, 1, (c) => {
+    c.beginPath();
+    c.ellipse(358 * s, 194 * s, 104 * s, 78 * s, 0.35, 0, Math.PI * 2);
+  }, lw);
+  // Region 2: Lower wings
+  paintRegion(maskCtx, outCtx, 2, (c) => {
+    c.beginPath();
+    c.ellipse(174 * s, 326 * s, 76 * s, 64 * s, 0.28, 0, Math.PI * 2);
+  }, lw);
+  paintRegion(maskCtx, outCtx, 2, (c) => {
+    c.beginPath();
+    c.ellipse(338 * s, 326 * s, 76 * s, 64 * s, -0.28, 0, Math.PI * 2);
+  }, lw);
+  // Region 3: Wing decorative dots
+  paintRegion(maskCtx, outCtx, 3, (c) => {
+    c.beginPath();
+    c.arc(146 * s, 186 * s, 30 * s, 0, Math.PI * 2);
+  }, lw * 0.8);
+  paintRegion(maskCtx, outCtx, 3, (c) => {
+    c.beginPath();
+    c.arc(366 * s, 186 * s, 30 * s, 0, Math.PI * 2);
+  }, lw * 0.8);
+  // Region 4: Chubby body
+  paintRegion(maskCtx, outCtx, 4, (c) => {
+    c.beginPath();
+    c.ellipse(256 * s, 274 * s, 34 * s, 96 * s, 0, 0, Math.PI * 2);
+  }, lw);
+  // Region 5: Round head
+  paintRegion(maskCtx, outCtx, 5, (c) => {
+    c.beginPath();
+    c.arc(256 * s, 162 * s, 42 * s, 0, Math.PI * 2);
+  }, lw);
+  drawFaceDetails(outCtx, s, 240, 158, 9, 256, 174);
+  drawFaceDetails(outCtx, s, 272, 158, 9, 256, 174);
+}
+
 export function renderTemplateLayers(templateId: string, size = 512): TemplateLayers {
   const [, maskCtx] = createCanvas(size);
   const [outlineCanvas, outCtx] = createCanvas(size);
@@ -372,6 +603,18 @@ export function renderTemplateLayers(templateId: string, size = 512): TemplateLa
       break;
     case 'tpl-crab':
       drawTemplateCrab(maskCtx, outCtx, s);
+      break;
+    case 'tpl-rabbit':
+      drawTemplateRabbit(maskCtx, outCtx, s);
+      break;
+    case 'tpl-deer':
+      drawTemplateDeer(maskCtx, outCtx, s);
+      break;
+    case 'tpl-fox':
+      drawTemplateFox(maskCtx, outCtx, s);
+      break;
+    case 'tpl-butterfly':
+      drawTemplateButterfly(maskCtx, outCtx, s);
       break;
     case 'tpl-blue-tang':
     default:

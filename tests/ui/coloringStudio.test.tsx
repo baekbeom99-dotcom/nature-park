@@ -63,7 +63,7 @@ describe('ColoringStudio', () => {
     render(<ColoringStudio onBack={vi.fn()} onSubmit={vi.fn()} />);
 
     const tabs = screen.getAllByRole('tab');
-    expect(tabs).toHaveLength(6);
+    expect(tabs).toHaveLength(10);
     expect(screen.getByLabelText('생물 이름')).toHaveValue('내 블루탱');
 
     fireEvent.click(screen.getByRole('tab', { name: /바다거북/ }));
