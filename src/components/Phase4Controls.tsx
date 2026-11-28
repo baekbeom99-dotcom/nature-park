@@ -149,15 +149,15 @@ export function ClassroomSyncModal({
       ? `${selectedOrigin}/?room=${encodeURIComponent(activeCode)}&role=student`
       : '';
 
-  // Generate scannable QR code whenever room/origin changes for host mode
+  // Generate scannable QR code IMMEDIATELY whenever modal is open in host tab (even before clicking connect!)
   useEffect(() => {
-    if (!open || !roomId || role !== 'host' || !studentJoinUrl) {
+    if (!open || selectedRole !== 'host' || !studentJoinUrl) {
       setQrDataUrl(null);
       return;
     }
     let active = true;
     QRCode.toDataURL(studentJoinUrl, {
-      width: 200,
+      width: 220,
       margin: 2,
       color: { dark: '#0f172a', light: '#ffffff' },
     })
@@ -170,7 +170,7 @@ export function ClassroomSyncModal({
     return () => {
       active = false;
     };
-  }, [open, roomId, role, studentJoinUrl]);
+  }, [open, selectedRole, studentJoinUrl]);
 
   if (!open) return null;
 
@@ -199,18 +199,15 @@ export function ClassroomSyncModal({
 
   return (
     <div className="np-p4-modal-backdrop" data-testid="classroom-sync-modal">
-      <div className="np-p4-modal" role="dialog" aria-modal="true" aria-label="교실 실시간 연동">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+      <div className="np-p4-modal np-p4-modal-wide" role="dialog" aria-modal="true" aria-label="교실 실시간 연동">
+        <div className="np-p4-modal-head">
           <h3>📡 교실 실시간 연동</h3>
-          <button type="button" aria-label="닫기" onClick={onClose}>
+          <button type="button" className="np-p4-close-btn" aria-label="닫기" onClick={onClose}>
             ✕
           </button>
         </div>
 
-        <p style={{ margin: 0, fontSize: 14, color: '#bae6fd' }}>
-          교실 대형 화면과 학생 태블릿을 같은 4자리 방 코드로 연결하면 학생이 색칠한 생물이 실시간으로 나타납니다.
-        </p>
-
+        {/* 1단계: 기기 역할 선택 */}
         <div className="np-p4-role-row" role="group" aria-label="기기 역할 선택">
           <button
             type="button"
@@ -230,8 +227,25 @@ export function ClassroomSyncModal({
           </button>
         </div>
 
-        <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 14, fontWeight: 700 }}>
-          <span>4자리 방 코드</span>
+        {/* 연결 상태 배너 */}
+        {isConnected ? (
+          <div className="np-p4-status-box" role="status">
+            <span>
+              🟢 연결됨: <strong>{roomId}</strong> ({role === 'host' ? '대형 화면' : '학생 기기'}) · 참여 기기{' '}
+              <strong>{connectedPeers}</strong>대
+            </span>
+          </div>
+        ) : (
+          <div className="np-p4-offline-bar" role="status">
+            ⚪ 아직 연결 전입니다. 아래 <strong>[연결하기]</strong>를 누르면 실시간 연동이 시작됩니다.
+          </div>
+        )}
+
+        {/* 2단계: 방 코드 설정 */}
+        <div className="np-p4-code-card">
+          <span className="np-p4-step-title">
+            {selectedRole === 'host' ? '① 방 코드 확인 (4자리)' : '① 선생님 화면의 4자리 방 코드 입력'}
+          </span>
           <div className="np-p4-code-row">
             <input
               type="text"
@@ -245,90 +259,89 @@ export function ClassroomSyncModal({
               🎲 새 코드
             </button>
           </div>
-        </label>
+        </div>
 
-        {isConnected ? (
-          <div className="np-p4-status-box" role="status" style={{ flexDirection: 'column', gap: 10 }}>
-            <span>
-              🟢 연결됨: <strong>{roomId}</strong> ({role === 'host' ? '대형 화면' : '학생 기기'}) · 참여 기기{' '}
-              <strong>{connectedPeers}</strong>대
-            </span>
-            {role === 'host' && (
-              <div className="np-p4-qr-box" data-testid="classroom-qr-box">
-                {qrDataUrl && (
-                  <img
-                    src={qrDataUrl}
-                    alt={`방 ${roomId} 학생 접속 QR 코드`}
-                    width={184}
-                    height={184}
-                    style={{ borderRadius: 12, background: '#fff', padding: 6 }}
-                  />
-                )}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 6, flex: 1, minWidth: 0 }}>
-                  <strong style={{ fontSize: 14, color: '#fef08a' }}>
-                    📱 학생 폰·태블릿으로 QR 스캔
-                  </strong>
-                  <span style={{ fontSize: 12, color: '#cbd5e1', lineHeight: 1.4 }}>
-                    같은 Wi-Fi에서 QR을 스캔하면 바로 색칠·사진 촬영 화면이 열리고, 완성 작품이 이 화면으로 실시간 전송됩니다.
-                  </span>
-                  <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                    <code
-                      style={{
-                        fontSize: 11,
-                        background: 'rgba(15, 23, 42, 0.7)',
-                        padding: '6px 8px',
-                        borderRadius: 8,
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap',
-                        flex: 1,
-                      }}
-                    >
-                      {studentJoinUrl}
-                    </code>
-                    <button
-                      type="button"
-                      onClick={() => void handleCopyUrl()}
-                      style={{ minWidth: 64, minHeight: 34, fontSize: 12, padding: '0 10px' }}
-                    >
-                      {copied ? '✓ 복사됨' : '링크복사'}
-                    </button>
-                  </div>
-                  {lanIps.length > 1 && (
-                    <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-                      {lanIps.map((ip) => {
-                        const port = typeof window !== 'undefined' ? window.location.port || '5188' : '5188';
-                        const cand = `http://${ip}:${port}`;
-                        return (
-                          <button
-                            key={ip}
-                            type="button"
-                            onClick={() => setSelectedOrigin(cand)}
-                            style={{
-                              minWidth: 0,
-                              minHeight: 28,
-                              fontSize: 11,
-                              padding: '0 8px',
-                              opacity: selectedOrigin === cand ? 1 : 0.65,
-                            }}
-                          >
-                            {ip}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
+        {/* 3단계: 역할별 쉬운 안내 + 대형 화면일 때 QR 코드 즉시 표시! */}
+        {selectedRole === 'host' ? (
+          <div className="np-p4-qr-panel" data-testid="classroom-qr-box">
+            <div className="np-p4-qr-img-wrap">
+              {qrDataUrl ? (
+                <img
+                  src={qrDataUrl}
+                  alt={`방 ${activeCode} 학생 접속 QR 코드`}
+                  width={176}
+                  height={176}
+                />
+              ) : (
+                <div className="np-p4-qr-placeholder">QR 생성 중...</div>
+              )}
+              <span className="np-p4-qr-caption">
+                {isConnected ? '🟢 학생 스캔 대기중' : '방 코드: ' + activeCode}
+              </span>
+            </div>
+
+            <div className="np-p4-guide-col">
+              <span className="np-p4-step-title">② 학생 연동 방법 (3단계)</span>
+              <ol className="np-p4-steps">
+                <li>
+                  아래 <strong>[연결하기]</strong>를 눌러 교실 방을 열어주세요.
+                </li>
+                <li>
+                  학생 폰·태블릿 카메라로 왼쪽 <strong>QR 코드</strong>를 스캔하세요.
+                </li>
+                <li>
+                  학생이 색칠해 보내면 <strong>이 바다 화면에 바로 나타납니다!</strong>
+                </li>
+              </ol>
+
+              <div className="np-p4-link-row">
+                <code className="np-p4-link-code">{studentJoinUrl}</code>
+                <button
+                  type="button"
+                  className="np-p4-copy-btn"
+                  onClick={() => void handleCopyUrl()}
+                >
+                  {copied ? '✓ 복사됨' : '링크 복사'}
+                </button>
               </div>
-            )}
+
+              {lanIps.length > 1 && (
+                <div className="np-p4-ip-row">
+                  <span style={{ fontSize: 11, color: '#94a3b8' }}>네트워크 선택:</span>
+                  {lanIps.map((ip) => {
+                    const port = typeof window !== 'undefined' ? window.location.port || '5188' : '5188';
+                    const cand = `http://${ip}:${port}`;
+                    return (
+                      <button
+                        key={ip}
+                        type="button"
+                        className="np-p4-ip-btn"
+                        onClick={() => setSelectedOrigin(cand)}
+                        style={{ opacity: selectedOrigin === cand ? 1 : 0.6 }}
+                      >
+                        {ip}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           </div>
         ) : (
-          <div style={{ fontSize: 13, color: '#94a3b8' }} role="status">
-            ⚪ 현재 오프라인 (이 기기에만 저장 중) — <strong>연결하기</strong>를 누르면 학생 접속용 QR 코드가 생성됩니다.
+          <div className="np-p4-student-guide">
+            <span className="np-p4-step-title">② 학생 기기 참여 방법</span>
+            <ol className="np-p4-steps">
+              <li>
+                위 입력칸에 선생님 대형 화면의 <strong>4자리 방 코드</strong>를 입력하세요.
+              </li>
+              <li>
+                아래 <strong>[연결하기]</strong>를 누른 뒤, 상단 <strong>[갤러리]</strong>에서 색칠하고 <strong>[바다로 보내기]</strong>를 누르면 선생님 화면에 바로 전송됩니다!
+              </li>
+            </ol>
           </div>
         )}
 
-        <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
+        <div className="np-p4-modal-footer">
           {isConnected && (
             <button
               type="button"
