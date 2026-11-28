@@ -112,7 +112,8 @@ export function ClassroomSyncModal({
   // Fetch LAN IP from relay server so QR points to a phone-reachable address
   useEffect(() => {
     if (!open || typeof window === 'undefined') return;
-    const fallbackOrigin = window.location.origin;
+    const basePath = window.location.pathname.replace(/\/$/, '');
+    const fallbackOrigin = `${window.location.origin}${basePath}`;
     setSelectedOrigin((prev) => prev || fallbackOrigin);
 
     const isLocal =
