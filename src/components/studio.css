@@ -213,3 +213,76 @@
     overflow-y: auto;
   }
 }
+
+.np-studio-templates { -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.np-studio-templates::-webkit-scrollbar { display: none; }
+.np-studio-templates button { white-space: nowrap; flex-shrink: 0; }
+
+@media (max-width: 960px) {
+  .np-studio-header {
+    flex-wrap: wrap;
+    padding: 10px 12px;
+    gap: 8px;
+  }
+  .np-studio-templates {
+    order: 3;
+    flex-basis: 100%;
+    padding: 2px 0;
+  }
+  .np-studio-body {
+    grid-template-columns: 1fr;
+    gap: 10px;
+    padding: 10px 12px calc(env(safe-area-inset-bottom, 0px) + 16px);
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .np-studio-stage {
+    order: 1;
+  }
+  .np-studio-canvas-frame {
+    width: min(100%, 54dvh);
+    border-radius: 20px;
+  }
+  .np-studio-tools {
+    order: 2;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    padding: 10px;
+    overflow: visible;
+  }
+  .np-studio-section-label {
+    grid-column: 1 / -1;
+    margin-top: 2px;
+  }
+  .np-studio-size-row,
+  .np-studio-history-row {
+    grid-column: 1 / -1;
+  }
+  .np-studio-panel {
+    order: 3;
+    overflow: visible;
+    padding: 12px;
+  }
+  .np-studio-swatches {
+    grid-template-columns: repeat(6, 1fr);
+    gap: 6px;
+  }
+  .np-studio-swatch {
+    min-width: 40px !important;
+    min-height: 40px !important;
+  }
+}
+
+@media (max-width: 480px) {
+  .np-studio button {
+    min-width: 40px;
+    min-height: 42px;
+    font-size: 13px;
+    padding: 0 10px;
+    border-radius: 14px;
+  }
+  .np-studio-submit {
+    padding: 0 14px !important;
+  }
+}

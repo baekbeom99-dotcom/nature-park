@@ -336,7 +336,7 @@ export default function App() {
   const getCanvas = useCallback(() => canvasRef.current, []);
 
   return (
-    <main style={{ position: 'relative', width: '100vw', height: '100vh', overflow: 'hidden' }}>
+    <main style={{ position: 'relative', width: '100vw', height: '100dvh', overflow: 'hidden' }}>
       <PixiStage
         key={currentBiome}
         world={world}

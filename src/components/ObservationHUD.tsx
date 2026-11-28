@@ -178,7 +178,7 @@ export function ObservationHUD({
         </div>
 
         {mode === 'observation' && onSelectBiome && (
-          <div style={{ position: 'absolute', top: 16, left: '50%', transform: 'translateX(-50%)', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, pointerEvents: 'none' }}>
+          <div className="np-top-center">
             <BiomeSwitcher currentBiome={currentBiome} onSelectBiome={onSelectBiome} />
             <EcosystemBar
               enabled={ecosystemEnabled}

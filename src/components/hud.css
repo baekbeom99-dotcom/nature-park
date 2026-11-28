@@ -44,3 +44,45 @@
 .np-bubble-inner button { min-height: 48px; border-radius: 24px; border: 0; background: #2a9df4; color: #fff; font-size: 16px; cursor: pointer; }
 .np-bubble-inner .np-bubble-close { background: transparent; color: #12304a; position: absolute; right: 4px; top: 0; min-height: 48px; min-width: 48px; font-size: 20px; }
 @media (prefers-reduced-motion: reduce) { .np-hud-fade { transition: none; } }
+
+.np-top-left { top: calc(env(safe-area-inset-top, 0px) + 14px); left: calc(env(safe-area-inset-left, 0px) + 14px); }
+.np-top-right { top: calc(env(safe-area-inset-top, 0px) + 14px); right: calc(env(safe-area-inset-right, 0px) + 14px); }
+.np-top-center { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 14px); left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; max-width: calc(100vw - 24px); }
+.np-dock { bottom: calc(env(safe-area-inset-bottom, 0px) + 18px); max-width: calc(100vw - 20px); }
+.np-palette { height: auto; max-height: 44dvh; padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 14px); }
+.np-palette-tabs { overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.np-palette-tabs::-webkit-scrollbar { display: none; }
+.np-gallery-switcher { padding-top: calc(env(safe-area-inset-top, 0px) + 10px); overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.np-gallery-switcher button { white-space: nowrap; flex-shrink: 0; }
+
+/* Tablet & Mobile Portrait/Landscape Responsive Optimization */
+@media (max-width: 900px) {
+  .np-top-center {
+    top: calc(env(safe-area-inset-top, 0px) + 66px);
+  }
+}
+
+@media (max-width: 640px) {
+  .np-hud button {
+    min-width: 40px;
+    min-height: 40px;
+    font-size: 13px;
+    padding: 0 11px;
+    border-radius: 20px;
+  }
+  .np-top-left { top: calc(env(safe-area-inset-top, 0px) + 10px); left: 10px; gap: 4px; }
+  .np-top-right { top: calc(env(safe-area-inset-top, 0px) + 10px); right: 10px; gap: 5px; }
+  .np-top-center { top: calc(env(safe-area-inset-top, 0px) + 56px); gap: 5px; }
+  .np-badge { padding: 8px 11px; font-size: 13px; }
+  .np-dock { bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); gap: 6px; }
+  .np-dock button { white-space: nowrap; }
+  .np-clear-menu { bottom: calc(env(safe-area-inset-bottom, 0px) + 62px); }
+  .np-toast { bottom: calc(env(safe-area-inset-bottom, 0px) + 68px); max-width: calc(100vw - 24px); font-size: 13px; padding: 6px 6px 6px 14px; }
+  .np-palette { padding: 10px 12px calc(env(safe-area-inset-bottom, 0px) + 12px); max-height: 48dvh; }
+  .np-card { width: 112px; padding: 8px; gap: 4px; }
+  .np-card-swatch { width: 44px; height: 44px; font-size: 22px; }
+  .np-card-name { font-size: 13px; }
+  .np-bubble-inner { width: min(210px, calc(100vw - 32px)); padding: 10px 12px; }
+  .np-gallery-switcher { justify-content: flex-start; padding: calc(env(safe-area-inset-top, 0px) + 8px) 10px 8px; gap: 6px; }
+  .np-gallery-switcher button { min-height: 38px; padding: 0 12px; font-size: 13px; }
+}
