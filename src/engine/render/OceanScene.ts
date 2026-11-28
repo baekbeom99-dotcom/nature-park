@@ -251,21 +251,23 @@ export class OceanScene {
     nearRightSprite.y = 0;
     nearReefLayer.addChild(nearLeftSprite);
     nearReefLayer.addChild(nearRightSprite);
+    this.nearPropsLayer.sortableChildren = true;
     nearReefLayer.addChild(this.nearPropsLayer);
 
-    // Interactive breathing anemones anchored around the shelter zones
+    // Interactive breathing anemones (added into nearPropsLayer so Y-sorting applies cleanly!)
     const anemoneSpots: [number, number, number][] = [
-      [615, 785, 0.76],
-      [1710, 695, 0.88],
+      [615, 805, 0.78],
+      [1715, 695, 0.88],
     ];
     for (let i = 0; i < anemoneSpots.length; i++) {
       const [ax, ay, sc] = anemoneSpots[i];
       const asp = new Sprite(textures.anemone);
-      asp.anchor.set(0.5, 0.82);
+      asp.anchor.set(0.5, 0.88);
       asp.x = ax;
       asp.y = ay;
+      asp.zIndex = Math.round(ay);
       asp.scale.set(sc, sc);
-      nearReefLayer.addChild(asp);
+      this.nearPropsLayer.addChild(asp);
       this.anemones.push({
         sprite: asp,
         phase: i * 2.1,
@@ -712,6 +714,7 @@ export class OceanScene {
       sp.anchor.set(0.5, anchorY);
       sp.x = x;
       sp.y = y;
+      sp.zIndex = Math.round(y);
       const sc = targetH / tex.height;
       const sx = flipX ? -sc : sc;
       sp.scale.set(sx, sc);
@@ -754,19 +757,17 @@ export class OceanScene {
     place(this.seabedPropsLayer, 'shell-spiral', 765, 965, 98, 0.72, false);
     place(this.seabedPropsLayer, 'shell-clam', 1460, 995, 118, 0.75, false);
 
-    // L7 near reef: left coral tree, tube coral, accent anemones & lush right-side ANEMONE COLONY (말미잘 군락지)
+    // L7 near reef: left coral tree & tube coral (only 1 anemone remains on left at [615, 805])
     place(this.nearPropsLayer, 'coral-orange', 285, 565, 310, 0.94, false, { freq: 0.85, rotAmp: 0.026 });
     place(this.nearPropsLayer, 'tube-coral', 445, 650, 132, 0.92, false, { freq: 1.0, rotAmp: 0.02 });
-    place(this.nearPropsLayer, 'anemone-pink', 180, 710, 140, 0.88, false, { freq: 1.6, rotAmp: 0.03, breatheAmp: 0.04 });
-    place(this.nearPropsLayer, 'anemone-pink', 595, 835, 145, 0.88, true, { freq: 1.75, rotAmp: 0.035, breatheAmp: 0.045 });
 
-    // Lush Right-Side Anemone Colony (말미잘 군락지 — clownfish primary habitat!)
+    // Lush Right-Side Anemone Colony (말미잘 군락지 — strictly Y-sorted: lower Y renders on top!)
     place(this.nearPropsLayer, 'anemone-orange', 1845, 605, 178, 0.88, true, { freq: 1.65, rotAmp: 0.035, breatheAmp: 0.045, phase: 0.4 });
     place(this.nearPropsLayer, 'anemone-pink', 1635, 765, 155, 0.88, false, { freq: 1.55, rotAmp: 0.032, breatheAmp: 0.04, phase: 1.1 });
     place(this.nearPropsLayer, 'anemone-orange', 1735, 795, 162, 0.88, false, { freq: 1.8, rotAmp: 0.038, breatheAmp: 0.048, phase: 2.2 });
     place(this.nearPropsLayer, 'anemone-pink', 1835, 810, 150, 0.88, true, { freq: 1.7, rotAmp: 0.032, breatheAmp: 0.042, phase: 3.1 });
-    place(this.nearPropsLayer, 'anemone-orange', 1600, 845, 132, 0.88, true, { freq: 1.9, rotAmp: 0.035, breatheAmp: 0.04, phase: 0.8 });
-    place(this.nearPropsLayer, 'anemone-pink', 1715, 860, 138, 0.88, false, { freq: 1.6, rotAmp: 0.03, breatheAmp: 0.04, phase: 1.9 });
+    place(this.nearPropsLayer, 'anemone-orange', 1600, 845, 136, 0.88, true, { freq: 1.9, rotAmp: 0.035, breatheAmp: 0.04, phase: 0.8 });
+    place(this.nearPropsLayer, 'anemone-pink', 1715, 865, 142, 0.88, false, { freq: 1.6, rotAmp: 0.03, breatheAmp: 0.04, phase: 1.9 });
 
     // Replace procedural flat kelp ropes with lush AI swaying kelp tufts
     if (map.has('kelp-tall')) {
