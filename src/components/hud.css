@@ -1,10 +1,13 @@
 .np-hud { position: absolute; inset: 0; pointer-events: none; font-family: system-ui, 'Noto Sans KR', sans-serif; color: #fff; }
 .np-hud-fade { transition: opacity 0.5s ease; }
-.np-hud button { pointer-events: auto; min-width: 48px; min-height: 48px; font-size: 16px; border: 0; border-radius: 24px; padding: 0 16px; cursor: pointer; color: #fff; background: rgba(8, 50, 80, 0.55); backdrop-filter: blur(6px); }
+.np-hud button { pointer-events: auto; min-width: 48px; min-height: 48px; font-size: 16px; border: 0; border-radius: 24px; padding: 0 16px; cursor: pointer; color: #fff; background: rgba(8, 50, 80, 0.55); backdrop-filter: blur(6px); transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.18s ease, box-shadow 0.18s ease; }
+.np-hud button:hover { background: rgba(14, 72, 114, 0.72); }
+.np-hud button:active { transform: scale(0.92); }
 .np-hud button[aria-pressed='true'], .np-hud button.active { background: rgba(255, 190, 60, 0.9); color: #123; }
 .np-top-left { position: absolute; top: 16px; left: 16px; display: flex; gap: 4px; pointer-events: auto; }
 .np-top-right { position: absolute; top: 16px; right: 16px; display: flex; gap: 8px; align-items: center; }
-.np-badge { pointer-events: none; background: rgba(8, 50, 80, 0.55); border-radius: 24px; padding: 12px 16px; font-size: 16px; }
+.np-badge { pointer-events: none; background: rgba(8, 50, 80, 0.55); border-radius: 24px; padding: 12px 16px; font-size: 16px; transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.25s ease, box-shadow 0.25s ease; }
+.np-badge.pop { transform: scale(1.22); background: rgba(56, 189, 248, 0.92); color: #082032; font-weight: 700; box-shadow: 0 0 18px rgba(56, 189, 248, 0.75); }
 .np-dock { position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); display: flex; gap: 12px; }
 .np-clear-menu { position: absolute; bottom: 76px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 8px; }
 .np-toast { position: absolute; bottom: 90px; left: 50%; transform: translateX(-50%); display: flex; gap: 12px; align-items: center; background: rgba(8, 30, 50, 0.85); padding: 8px 8px 8px 20px; border-radius: 28px; pointer-events: auto; }
@@ -13,10 +16,22 @@
 .np-gallery-overlay h2 { margin: 0; font-size: 32px; }
 .np-palette { position: absolute; left: 0; right: 0; bottom: 0; height: 30vh; background: rgba(6, 36, 64, 0.88); backdrop-filter: blur(8px); border-radius: 24px 24px 0 0; padding: 12px 20px; display: flex; flex-direction: column; gap: 10px; pointer-events: auto; }
 .np-palette-tabs { display: flex; gap: 8px; }
-.np-palette-grid { display: flex; gap: 12px; overflow-x: auto; padding-bottom: 8px; }
-.np-card { flex: 0 0 auto; width: 132px; background: rgba(255, 255, 255, 0.12); border-radius: 16px; padding: 10px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
-.np-card-swatch { width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; font-size: 28px; }
+.np-palette-grid { display: flex; gap: 12px; overflow-x: auto; padding: 14px 4px 8px; }
+.np-card { position: relative; flex: 0 0 auto; width: 136px; background: rgba(255, 255, 255, 0.12); border: 1.5px solid rgba(255, 255, 255, 0.14); border-radius: 16px; padding: 10px; display: flex; flex-direction: column; align-items: center; gap: 6px; transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), border-color 0.2s ease, box-shadow 0.2s ease; }
+.np-card.just-spawned { transform: translateY(-4px) scale(1.04); border-color: #7dd3fc; box-shadow: 0 0 20px rgba(56, 189, 248, 0.55); }
+.np-card-swatch { width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; font-size: 28px; transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1); }
+.np-card.just-spawned .np-card-swatch { transform: scale(1.14) rotate(-6deg); }
 .np-card-name { font-size: 16px; font-weight: 600; }
+.np-spawn-btn { width: 100%; background: linear-gradient(135deg, #22b8cf, #1d8fe1) !important; color: #fff !important; font-weight: 700; box-shadow: 0 4px 12px rgba(29, 143, 225, 0.38); }
+.np-spawn-btn:hover { filter: brightness(1.1); box-shadow: 0 6px 16px rgba(56, 189, 248, 0.5); }
+.np-spawn-btn:active { transform: scale(0.9) !important; }
+.np-spawn-btn.popped { background: linear-gradient(135deg, #34d399, #10b981) !important; color: #052e16 !important; box-shadow: 0 0 18px rgba(52, 211, 153, 0.75); }
+.np-float-pop { position: absolute; top: -10px; left: 50%; transform: translateX(-50%); background: #fef08a; color: #0f172a; font-weight: 800; font-size: 14px; padding: 4px 10px; border-radius: 999px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28); pointer-events: none; white-space: nowrap; animation: npFloatUp 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+@keyframes npFloatUp {
+  0% { opacity: 0; transform: translate(-50%, 6px) scale(0.7); }
+  25% { opacity: 1; transform: translate(-50%, -10px) scale(1.08); }
+  100% { opacity: 0; transform: translate(-50%, -32px) scale(0.96); }
+}
 .np-stepper { display: flex; align-items: center; gap: 6px; }
 .np-stepper button { min-width: 48px; padding: 0; }
 .np-bubble { position: absolute; left: 0; top: 0; pointer-events: none; will-change: transform; }

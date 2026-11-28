@@ -24,7 +24,19 @@ export function ObservationHUD({ world, species, myDrawings, getCanvas }: Observ
   const populationTotal = useUiStore((s) => s.populationTotal);
   const undoToast = useUiStore((s) => s.undoToast);
   const [clearMenu, setClearMenu] = useState(false);
+  const [badgePop, setBadgePop] = useState(false);
+  const prevPopRef = useRef(populationTotal);
   const longPress = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    if (populationTotal > prevPopRef.current) {
+      setBadgePop(true);
+      const t = setTimeout(() => setBadgePop(false), 420);
+      prevPopRef.current = populationTotal;
+      return () => clearTimeout(t);
+    }
+    prevPopRef.current = populationTotal;
+  }, [populationTotal]);
 
   // 5초 무조작 시 HUD 페이드
   useEffect(() => {
@@ -132,7 +144,7 @@ export function ObservationHUD({ world, species, myDrawings, getCanvas }: Observ
         </div>
 
         <div className="np-top-right">
-          <span className="np-badge" aria-label="생물 수">🐟 {populationTotal}</span>
+          <span className={`np-badge${badgePop ? ' pop' : ''}`} aria-label="생물 수">🐟 {populationTotal}</span>
           <button aria-label="스크린샷" onClick={screenshot}>📷</button>
           <button aria-label="전체화면" onClick={fullscreen}>⛶</button>
         </div>

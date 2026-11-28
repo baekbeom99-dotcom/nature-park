@@ -43,15 +43,35 @@ const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 export function CreaturePalette({ world, species, myDrawings = [], onClose }: CreaturePaletteProps) {
   const [tab, setTab] = useState<PaletteCategory>('fish');
   const [counts, setCounts] = useState<Record<string, number>>({});
+  const [bursts, setBursts] = useState<Record<string, { seq: number; added: number }>>({});
   const setPaletteOpen = useUiStore((s) => s.setPaletteOpen);
 
   const countOf = (sp: SpeciesDefinition) =>
     counts[sp.id] ?? clamp(sp.defaultSpawnCount, SCHOOL_MIN, SCHOOL_MAX);
 
+  const triggerBurst = (key: string, added: number) => {
+    const seq = Date.now() + Math.random();
+    setBursts((prev) => ({ ...prev, [key]: { seq, added } }));
+    window.setTimeout(() => {
+      setBursts((prev) => {
+        if (prev[key]?.seq !== seq) return prev;
+        const next = { ...prev };
+        delete next[key];
+        return next;
+      });
+    }, 650);
+  };
+
   const spawn = (sp: SpeciesDefinition) => {
     const n = sp.paletteCategory === 'school' ? countOf(sp) : 1;
     const records = Array.from({ length: n }, () => makePresetRecord(sp));
     world.enqueue({ type: 'SPAWN_CREATURES', records, entry: 'bubble-pop' });
+    triggerBurst(sp.id, n);
+  };
+
+  const spawnDrawing = (r: CreatureRecord) => {
+    world.enqueue({ type: 'SPAWN_CREATURES', records: [r], entry: 'bubble-pop' });
+    triggerBurst(r.id, 1);
   };
 
   const close = () => {
@@ -80,51 +100,76 @@ export function CreaturePalette({ world, species, myDrawings = [], onClose }: Cr
       </div>
       <div className="np-palette-grid">
         {tab !== 'my-drawings' &&
-          list.map((sp) => (
-            <div className="np-card" key={sp.id} data-testid={`card-${sp.id}`}>
-              <div className="np-card-swatch" style={{ background: sp.accentColor }} aria-hidden>
-                {sp.paletteCategory === 'bottom' ? '🦀' : sp.paletteCategory === 'large' ? '🐢' : '🐠'}
-              </div>
-              <div className="np-card-name">{sp.nameKo}</div>
-              {sp.paletteCategory === 'school' && (
-                <div className="np-stepper">
-                  <button
-                    aria-label={`${sp.nameKo} 줄이기`}
-                    onClick={() => setCounts((c) => ({ ...c, [sp.id]: clamp(countOf(sp) - 1, SCHOOL_MIN, SCHOOL_MAX) }))}
-                  >
-                    −
-                  </button>
-                  <span aria-label={`${sp.nameKo} 마리 수`}>{countOf(sp)}</span>
-                  <button
-                    aria-label={`${sp.nameKo} 늘리기`}
-                    onClick={() => setCounts((c) => ({ ...c, [sp.id]: clamp(countOf(sp) + 1, SCHOOL_MIN, SCHOOL_MAX) }))}
-                  >
-                    +
-                  </button>
+          list.map((sp) => {
+            const burst = bursts[sp.id];
+            return (
+              <div
+                className={`np-card${burst ? ' just-spawned' : ''}`}
+                key={sp.id}
+                data-testid={`card-${sp.id}`}
+              >
+                {burst && (
+                  <span key={burst.seq} className="np-float-pop" aria-hidden="true">
+                    +{burst.added} 🫧
+                  </span>
+                )}
+                <div className="np-card-swatch" style={{ background: sp.accentColor }} aria-hidden>
+                  {sp.paletteCategory === 'bottom' ? '🦀' : sp.paletteCategory === 'large' ? '🐢' : '🐠'}
                 </div>
-              )}
-              <button aria-label={`${sp.nameKo} 넣기`} onClick={() => spawn(sp)}>
-                넣기
-              </button>
-            </div>
-          ))}
+                <div className="np-card-name">{sp.nameKo}</div>
+                {sp.paletteCategory === 'school' && (
+                  <div className="np-stepper">
+                    <button
+                      aria-label={`${sp.nameKo} 줄이기`}
+                      onClick={() => setCounts((c) => ({ ...c, [sp.id]: clamp(countOf(sp) - 1, SCHOOL_MIN, SCHOOL_MAX) }))}
+                    >
+                      −
+                    </button>
+                    <span aria-label={`${sp.nameKo} 마리 수`}>{countOf(sp)}</span>
+                    <button
+                      aria-label={`${sp.nameKo} 늘리기`}
+                      onClick={() => setCounts((c) => ({ ...c, [sp.id]: clamp(countOf(sp) + 1, SCHOOL_MIN, SCHOOL_MAX) }))}
+                    >
+                      +
+                    </button>
+                  </div>
+                )}
+                <button
+                  className={`np-spawn-btn${burst ? ' popped' : ''}`}
+                  aria-label={`${sp.nameKo} 넣기`}
+                  onClick={() => spawn(sp)}
+                >
+                  {burst ? '✓ 추가됨!' : '넣기'}
+                </button>
+              </div>
+            );
+          })}
         {tab === 'my-drawings' && myDrawings.length === 0 && (
           <p>아직 내 그림이 없어요. 갤러리에서 색칠해 보세요!</p>
         )}
         {tab === 'my-drawings' &&
-          myDrawings.map((r) => (
-            <div className="np-card" key={r.id}>
-              <div className="np-card-swatch" aria-hidden>🎨</div>
-              <div className="np-card-name">{r.nickname}</div>
-              {r.studentName && <small>{r.studentName}</small>}
-              <button
-                aria-label={`${r.nickname} 넣기`}
-                onClick={() => world.enqueue({ type: 'SPAWN_CREATURES', records: [r], entry: 'bubble-pop' })}
-              >
-                넣기
-              </button>
-            </div>
-          ))}
+          myDrawings.map((r) => {
+            const burst = bursts[r.id];
+            return (
+              <div className={`np-card${burst ? ' just-spawned' : ''}`} key={r.id}>
+                {burst && (
+                  <span key={burst.seq} className="np-float-pop" aria-hidden="true">
+                    +1 🫧
+                  </span>
+                )}
+                <div className="np-card-swatch" aria-hidden>🎨</div>
+                <div className="np-card-name">{r.nickname}</div>
+                {r.studentName && <small>{r.studentName}</small>}
+                <button
+                  className={`np-spawn-btn${burst ? ' popped' : ''}`}
+                  aria-label={`${r.nickname} 넣기`}
+                  onClick={() => spawnDrawing(r)}
+                >
+                  {burst ? '✓ 추가됨!' : '넣기'}
+                </button>
+              </div>
+            );
+          })}
       </div>
     </section>
   );

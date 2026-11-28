@@ -43,30 +43,87 @@ function drawRockMound(
 ): void {
   if (pts.length < 3) return;
   ctx.save();
-  ctx.beginPath();
-  ctx.moveTo(pts[0][0], pts[0][1]);
-  for (let i = 1; i < pts.length; i++) {
-    const prev = pts[i - 1];
-    const cur = pts[i];
-    const mx = (prev[0] + cur[0]) * 0.5;
-    const my = (prev[1] + cur[1]) * 0.5;
-    ctx.quadraticCurveTo(prev[0], prev[1], mx, my);
-  }
-  ctx.lineTo(pts[pts.length - 1][0], pts[pts.length - 1][1]);
-  ctx.closePath();
 
+  let minX = Infinity;
+  let maxX = -Infinity;
   let minY = Infinity;
   let maxY = -Infinity;
-  for (const [, y] of pts) {
+  for (const [x, y] of pts) {
+    if (x < minX) minX = x;
+    if (x > maxX) maxX = x;
     if (y < minY) minY = y;
     if (y > maxY) maxY = y;
   }
+  const w = maxX - minX;
+  const h = maxY - minY;
+  const cx = (minX + maxX) * 0.5;
+
+  // Soft contact shadow on sand beneath the rock
+  ctx.fillStyle = 'rgba(72, 42, 92, 0.28)';
+  ctx.beginPath();
+  ctx.ellipse(cx, maxY - 2, w * 0.52, Math.max(8, h * 0.11), 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  const tracePath = () => {
+    ctx.beginPath();
+    ctx.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < pts.length; i++) {
+      const prev = pts[i - 1];
+      const cur = pts[i];
+      const mx = (prev[0] + cur[0]) * 0.5;
+      const my = (prev[1] + cur[1]) * 0.5;
+      ctx.quadraticCurveTo(prev[0], prev[1], mx, my);
+    }
+    ctx.lineTo(pts[pts.length - 1][0], pts[pts.length - 1][1]);
+    ctx.closePath();
+  };
+
+  tracePath();
   const g = ctx.createLinearGradient(0, minY, 0, maxY);
   g.addColorStop(0, topLight);
-  g.addColorStop(0.55, base);
+  g.addColorStop(0.5, base);
   g.addColorStop(1, shadow);
   ctx.fillStyle = g;
   ctx.fill();
+
+  // Clipped inner rock facets, strata bands, sunlit rim & pores
+  ctx.save();
+  tracePath();
+  ctx.clip();
+
+  // Sunlit top bevel highlight
+  ctx.fillStyle = 'rgba(255, 240, 232, 0.22)';
+  ctx.beginPath();
+  ctx.ellipse(cx - w * 0.08, minY + h * 0.14, w * 0.44, Math.max(10, h * 0.18), -0.06, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Subtle horizontal strata cracks
+  ctx.strokeStyle = 'rgba(42, 22, 32, 0.22)';
+  ctx.lineWidth = 2.5;
+  for (let s = 0; s < 2; s++) {
+    const sy = minY + h * (0.42 + s * 0.26);
+    ctx.beginPath();
+    ctx.moveTo(minX + w * 0.08, sy);
+    ctx.quadraticCurveTo(cx, sy - 8 + s * 10, maxX - w * 0.1, sy + 5);
+    ctx.stroke();
+  }
+
+  // Porous stone dimples & pebbles
+  const rng = createRng(Math.floor(minX * 31 + minY * 17));
+  const dimples = Math.max(4, Math.min(12, Math.floor(w / 42)));
+  for (let i = 0; i < dimples; i++) {
+    const dx = randRange(rng, minX + w * 0.14, maxX - w * 0.14);
+    const dy = randRange(rng, minY + h * 0.22, maxY - h * 0.18);
+    const rx = randRange(rng, 4, Math.min(16, w * 0.07));
+    const ry = rx * randRange(rng, 0.55, 0.85);
+    ctx.fillStyle = i % 3 === 0 ? 'rgba(255, 238, 228, 0.16)' : 'rgba(46, 24, 34, 0.24)';
+    ctx.beginPath();
+    ctx.ellipse(dx, dy, rx, ry, randRange(rng, -0.4, 0.4), 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+
+  tracePath();
   ctx.lineWidth = 3;
   ctx.strokeStyle = stroke;
   ctx.stroke();
@@ -321,89 +378,262 @@ function drawStarfish(
   ctx.save();
   ctx.translate(cx, cy);
   ctx.rotate(rot);
-  ctx.scale(1, 0.62); // perspective flatten on sand
-  const g = ctx.createRadialGradient(0, -6, 3, 0, 0, rOuter);
-  g.addColorStop(0, '#FFB545');
-  g.addColorStop(0.65, '#F5641A');
+  ctx.scale(1, 0.64); // perspective flatten on sand
+
+  // Contact shadow on sand
+  ctx.fillStyle = 'rgba(72, 42, 92, 0.3)';
+  ctx.beginPath();
+  ctx.ellipse(4, 14, rOuter * 0.92, rOuter * 0.72, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  const g = ctx.createRadialGradient(-6, -8, 4, 0, 0, rOuter);
+  g.addColorStop(0, '#FFD166');
+  g.addColorStop(0.45, '#FA7823');
   g.addColorStop(1, '#B33508');
   ctx.fillStyle = g;
   ctx.strokeStyle = '#6D1E03';
   ctx.lineWidth = 3;
 
-  ctx.beginPath();
   const arms = 5;
-  const rInner = rOuter * 0.38;
-  for (let i = 0; i < arms * 2; i++) {
-    const r = i % 2 === 0 ? rOuter : rInner;
-    const a = (i * Math.PI) / arms - Math.PI * 0.5;
-    const x = Math.cos(a) * r;
-    const y = Math.sin(a) * r;
-    if (i === 0) ctx.moveTo(x, y);
-    else ctx.lineTo(x, y);
+  const rInner = rOuter * 0.36;
+  ctx.beginPath();
+  for (let i = 0; i < arms; i++) {
+    const aTip = (i * 2 * Math.PI) / arms - Math.PI * 0.5;
+    const aPrev = aTip - Math.PI / arms;
+    const aNext = aTip + Math.PI / arms;
+    const ix1 = Math.cos(aPrev) * rInner;
+    const iy1 = Math.sin(aPrev) * rInner;
+    const tx = Math.cos(aTip) * rOuter;
+    const ty = Math.sin(aTip) * rOuter;
+    const ix2 = Math.cos(aNext) * rInner;
+    const iy2 = Math.sin(aNext) * rInner;
+    if (i === 0) ctx.moveTo(ix1, iy1);
+    ctx.quadraticCurveTo(tx * 1.04, ty * 1.04, ix2, iy2);
   }
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
 
-  ctx.fillStyle = '#FFE49B';
+  // Raised arm ridge lines & bead bumps
   for (let a = 0; a < arms; a++) {
     const ang = (a * 2 * Math.PI) / arms - Math.PI * 0.5;
-    for (let s = 0.2; s <= 0.72; s += 0.24) {
+    ctx.strokeStyle = 'rgba(255, 224, 150, 0.45)';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(Math.cos(ang) * rOuter * 0.78, Math.sin(ang) * rOuter * 0.78);
+    ctx.stroke();
+
+    ctx.fillStyle = '#FFE8A8';
+    for (let s = 0.22; s <= 0.72; s += 0.22) {
       ctx.beginPath();
-      ctx.arc(Math.cos(ang) * rOuter * s, Math.sin(ang) * rOuter * s, 2.4, 0, Math.PI * 2);
+      ctx.arc(Math.cos(ang) * rOuter * s, Math.sin(ang) * rOuter * s, 2.8, 0, Math.PI * 2);
       ctx.fill();
     }
   }
+  ctx.fillStyle = '#FFF0BE';
+  ctx.beginPath();
+  ctx.arc(0, 0, 4.2, 0, Math.PI * 2);
+  ctx.fill();
   ctx.restore();
 }
 
 function drawSpiralShell(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number): void {
   ctx.save();
   ctx.translate(cx, cy);
-  const g = ctx.createRadialGradient(-r * 0.2, -r * 0.2, 4, 0, 0, r);
-  g.addColorStop(0, '#FFE49C');
-  g.addColorStop(0.55, '#D79534');
-  g.addColorStop(1, '#8A4E10');
+
+  // Soft shadow on sand
+  ctx.fillStyle = 'rgba(72, 42, 92, 0.32)';
+  ctx.beginPath();
+  ctx.ellipse(6, r * 0.68, r * 1.12, r * 0.34, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  const g = ctx.createRadialGradient(-r * 0.25, -r * 0.28, 4, 0, 0, r * 1.15);
+  g.addColorStop(0, '#FFF1B8');
+  g.addColorStop(0.45, '#E8A83E');
+  g.addColorStop(0.85, '#B46918');
+  g.addColorStop(1, '#7A400A');
   ctx.fillStyle = g;
-  ctx.strokeStyle = '#582F06';
+  ctx.strokeStyle = '#522A05';
   ctx.lineWidth = 3;
   ctx.beginPath();
-  ctx.ellipse(0, 0, r * 1.1, r * 0.88, -0.15, 0, Math.PI * 2);
+  ctx.ellipse(0, 0, r * 1.12, r * 0.9, -0.14, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
 
-  // Spiral ribs
-  ctx.strokeStyle = '#6A3A09';
+  // Outer ribbing bands
+  ctx.strokeStyle = 'rgba(102, 52, 8, 0.6)';
   ctx.lineWidth = 2.4;
   for (let i = -2; i <= 2; i++) {
     ctx.beginPath();
-    ctx.arc(i * r * 0.16, 0, r * (0.76 - Math.abs(i) * 0.1), -0.9, 1.1);
+    ctx.arc(i * r * 0.14, 0, r * (0.8 - Math.abs(i) * 0.1), -0.95, 1.15);
     ctx.stroke();
   }
+
+  // Distinct nautilus spiral whorl on the left-center face
+  ctx.strokeStyle = '#5A2D06';
+  ctx.lineWidth = 2.8;
+  ctx.beginPath();
+  for (let t = 0; t < Math.PI * 4.2; t += 0.22) {
+    const sr = (t / (Math.PI * 4.2)) * r * 0.64;
+    const sx = -r * 0.16 + Math.cos(t) * sr;
+    const sy = r * 0.04 + Math.sin(t) * sr * 0.88;
+    if (t === 0) ctx.moveTo(sx, sy);
+    else ctx.lineTo(sx, sy);
+  }
+  ctx.stroke();
+
+  // Specular highlight
+  ctx.fillStyle = 'rgba(255, 252, 232, 0.55)';
+  ctx.beginPath();
+  ctx.ellipse(-r * 0.25, -r * 0.42, r * 0.34, r * 0.14, -0.25, 0, Math.PI * 2);
+  ctx.fill();
   ctx.restore();
 }
 
 function drawScallopShell(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number): void {
   ctx.save();
   ctx.translate(cx, cy);
-  const g = ctx.createLinearGradient(-r, -r * 0.6, r, r * 0.6);
-  g.addColorStop(0, '#FFE694');
-  g.addColorStop(0.5, '#D39537');
-  g.addColorStop(1, '#8C5815');
-  ctx.fillStyle = g;
-  ctx.strokeStyle = '#5B3507';
-  ctx.lineWidth = 2.8;
+
+  // Soft shadow on sand
+  ctx.fillStyle = 'rgba(72, 42, 92, 0.3)';
   ctx.beginPath();
-  ctx.ellipse(0, 0, r * 1.25, r * 0.72, -0.1, 0, Math.PI * 2);
+  ctx.ellipse(4, r * 0.56, r * 1.24, r * 0.34, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  const g = ctx.createLinearGradient(-r, -r * 0.6, r, r * 0.6);
+  g.addColorStop(0, '#FFF0B0');
+  g.addColorStop(0.5, '#E0A340');
+  g.addColorStop(1, '#8C5412');
+  ctx.fillStyle = g;
+  ctx.strokeStyle = '#583207';
+  ctx.lineWidth = 2.8;
+
+  // Fan-shaped scalloped edge
+  ctx.beginPath();
+  ctx.moveTo(-r * 0.95, r * 0.32);
+  const flutes = 7;
+  for (let i = 0; i < flutes; i++) {
+    const a1 = -Math.PI * 0.82 + (i / flutes) * Math.PI * 0.98;
+    const a2 = -Math.PI * 0.82 + ((i + 1) / flutes) * Math.PI * 0.98;
+    const am = (a1 + a2) * 0.5;
+    const x1 = Math.cos(a1) * r * 1.15;
+    const y1 = Math.sin(a1) * r * 0.78 + r * 0.1;
+    const xm = Math.cos(am) * r * 1.28;
+    const ym = Math.sin(am) * r * 0.88 + r * 0.1;
+    const x2 = Math.cos(a2) * r * 1.15;
+    const y2 = Math.sin(a2) * r * 0.78 + r * 0.1;
+    if (i === 0) ctx.lineTo(x1, y1);
+    ctx.quadraticCurveTo(xm, ym, x2, y2);
+  }
+  ctx.quadraticCurveTo(0, r * 0.76, -r * 0.95, r * 0.32);
+  ctx.closePath();
   ctx.fill();
   ctx.stroke();
+
+  // Radiating ribs with alternating highlight strokes
   for (let k = -3; k <= 3; k++) {
+    const ang = -Math.PI * 0.35 + k * 0.24;
+    const ex = Math.cos(ang) * r * 1.12;
+    const ey = Math.sin(ang) * r * 0.74 + r * 0.08;
+    ctx.strokeStyle = 'rgba(92, 50, 8, 0.75)';
+    ctx.lineWidth = 2.4;
     ctx.beginPath();
-    ctx.moveTo(-r * 0.9, r * 0.25);
-    ctx.quadraticCurveTo(k * r * 0.15, -r * 0.55, r * 0.85, k * r * 0.14);
+    ctx.moveTo(-r * 0.75, r * 0.28);
+    ctx.quadraticCurveTo((ex - r * 0.75) * 0.5, ey * 0.75 - r * 0.12, ex, ey);
+    ctx.stroke();
+
+    ctx.strokeStyle = 'rgba(255, 248, 210, 0.45)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.68, r * 0.22);
+    ctx.quadraticCurveTo((ex - r * 0.68) * 0.5, ey * 0.75 - r * 0.18, ex * 0.94, ey - 3);
     ctx.stroke();
   }
   ctx.restore();
+}
+
+function drawPurpleConch(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number): void {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(0.18);
+
+  ctx.fillStyle = 'rgba(72, 42, 92, 0.28)';
+  ctx.beginPath();
+  ctx.ellipse(2, r * 0.52, r * 1.15, r * 0.32, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  const g = ctx.createLinearGradient(-r, -r * 0.6, r, r * 0.5);
+  g.addColorStop(0, '#F7C6FF');
+  g.addColorStop(0.55, '#C47CE0');
+  g.addColorStop(1, '#7D41A6');
+  ctx.fillStyle = g;
+  ctx.strokeStyle = '#4B226B';
+  ctx.lineWidth = 2.6;
+
+  ctx.beginPath();
+  ctx.moveTo(-r * 1.15, 0);
+  ctx.quadraticCurveTo(-r * 0.4, -r * 0.82, r * 0.55, -r * 0.52);
+  ctx.quadraticCurveTo(r * 1.18, -r * 0.1, r * 0.62, r * 0.58);
+  ctx.quadraticCurveTo(-r * 0.35, r * 0.74, -r * 1.15, 0);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Inner rosy opening
+  ctx.fillStyle = '#FF9FD6';
+  ctx.beginPath();
+  ctx.ellipse(r * 0.36, r * 0.08, r * 0.38, r * 0.24, 0.3, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Spiral ridges
+  ctx.strokeStyle = 'rgba(75, 34, 107, 0.6)';
+  ctx.lineWidth = 2;
+  for (let i = -2; i <= 0; i++) {
+    ctx.beginPath();
+    ctx.arc(i * r * 0.28, 0, r * (0.48 + i * 0.08), -1.1, 1.1);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawPebbleCluster(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  seed: number,
+  count = 5,
+): void {
+  const rng = createRng(seed);
+  const colors = ['#9E849C', '#B59AB0', '#866D85', '#C2A8BC', '#7A627B'];
+  for (let i = 0; i < count; i++) {
+    const px = cx + randRange(rng, -55, 55);
+    const py = cy + randRange(rng, -14, 16);
+    const rx = randRange(rng, 8, 20);
+    const ry = rx * randRange(rng, 0.48, 0.68);
+    ctx.save();
+    ctx.translate(px, py);
+    ctx.rotate(randRange(rng, -0.25, 0.25));
+    ctx.fillStyle = 'rgba(72, 42, 92, 0.24)';
+    ctx.beginPath();
+    ctx.ellipse(2, ry * 0.55, rx * 1.04, ry * 0.55, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = colors[i % colors.length];
+    ctx.strokeStyle = '#4B364A';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = 'rgba(255, 245, 255, 0.38)';
+    ctx.beginPath();
+    ctx.ellipse(-rx * 0.24, -ry * 0.3, rx * 0.38, ry * 0.24, -0.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
 }
 
 function buildWaterTexture(): Texture {
@@ -680,13 +910,14 @@ function buildSeabedTexture(): Texture {
   ctx.closePath();
   ctx.fill();
 
-  // Gentle sand dune shadow ripples
+  // Gentle sand dune shadow ripples & sunlit sand speckles
   ctx.fillStyle = 'rgba(158, 118, 190, 0.35)';
   const dunes: [number, number, number, number][] = [
     [480, 945, 260, 22],
     [1160, 915, 310, 20],
     [1640, 965, 290, 24],
     [980, 1015, 340, 22],
+    [1380, 995, 210, 16],
   ];
   for (const [dx, dy, rw, rh] of dunes) {
     ctx.beginPath();
@@ -694,7 +925,25 @@ function buildSeabedTexture(): Texture {
     ctx.fill();
   }
 
-  // Foreground scattered pebbles, orange starfish, spiral & scallop shells
+  // Fine sand grain & sunlit speckles across the seabed
+  const sandRng = createRng(774411);
+  for (let i = 0; i < 160; i++) {
+    const sx = randRange(sandRng, 60, SCENE_W - 60);
+    const sy = randRange(sandRng, 860, SCENE_H - 18);
+    const sr = randRange(sandRng, 1.5, 4.2);
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(255, 246, 255, 0.45)' : 'rgba(128, 90, 160, 0.25)';
+    ctx.beginPath();
+    ctx.ellipse(sx, sy, sr * 1.4, sr * 0.8, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Scattered smooth pebble clusters across the floor
+  drawPebbleCluster(ctx, 640, 995, 101, 6);
+  drawPebbleCluster(ctx, 1180, 975, 202, 5);
+  drawPebbleCluster(ctx, 1465, 950, 303, 5);
+  drawPebbleCluster(ctx, 2050, 1010, 404, 4);
+
+  // Foreground scattered rocks, orange starfish, spiral, scallop & purple conch shells
   drawRockMound(
     ctx,
     [
@@ -709,8 +958,10 @@ function buildSeabedTexture(): Texture {
     '#573C49',
   );
   drawStarfish(ctx, 485, 920, 58, -0.22);
+  drawStarfish(ctx, 1345, 935, 32, 0.45);
   drawSpiralShell(ctx, 935, 960, 54);
-  drawScallopShell(ctx, 1690, 1020, 62);
+  drawScallopShell(ctx, 1690, 1018, 62);
+  drawPurpleConch(ctx, 2095, 995, 44);
 
   drawRockMound(
     ctx,
