@@ -88,7 +88,8 @@ export function CreaturePalette({ world, species, myDrawings = [], onClose }: Cr
   };
 
   const spawnDrawing = (r: CreatureRecord) => {
-    world.enqueue({ type: 'SPAWN_CREATURES', records: [r], entry: 'bubble-pop' });
+    const copy: CreatureRecord = { ...r, id: makeId(r.id), createdAt: Date.now() };
+    world.enqueue({ type: 'SPAWN_CREATURES', records: [copy], entry: 'bubble-pop' });
     triggerBurst(r.id, 1);
   };
 

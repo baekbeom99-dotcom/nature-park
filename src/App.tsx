@@ -61,6 +61,9 @@ export default function App() {
           if (!url) continue;
           const tex = await loadImageAsTexture(url);
           render.registerCreatureTexture(rec.id, tex);
+          if (rec.textureRef.kind === 'local-blob') {
+            render.registerCreatureTexture(rec.textureRef.blobKey, tex);
+          }
         } catch {
           // Fallback to species default texture if image decode fails
         }
@@ -208,6 +211,7 @@ export default function App() {
       // Register student's colored canvas immediately into PixiJS RenderSystem
       const customTexture = Texture.from(drawing.textureCanvas);
       renderSystemRef.current?.registerCreatureTexture(id, customTexture);
+      renderSystemRef.current?.registerCreatureTexture(`tex:${id}`, customTexture);
 
       // Persist asynchronously to IndexedDB
       try {

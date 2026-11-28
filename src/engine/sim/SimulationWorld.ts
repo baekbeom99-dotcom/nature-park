@@ -156,6 +156,7 @@ export class SimulationWorld {
   }
 
   advanceFrame(frameDeltaSec: number): number {
+    this.drainCommands();
     if (this.timeScale <= 0) {
       return 0;
     }

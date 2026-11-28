@@ -158,8 +158,11 @@ export class RenderSystem {
       activeIds.add(c.record.id);
       let view = this.views.get(c.record.id);
       if (!view) {
+        const blobKey =
+          c.record.textureRef.kind === 'local-blob' ? c.record.textureRef.blobKey : undefined;
         const tex =
           this.dynamicTextures.get(c.record.id) ??
+          (blobKey ? this.dynamicTextures.get(blobKey) : undefined) ??
           this.speciesTextures[c.species.id] ??
           Texture.WHITE;
         view = new CreatureView(c, tex);
