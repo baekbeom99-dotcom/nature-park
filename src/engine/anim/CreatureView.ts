@@ -156,7 +156,30 @@ export class CreatureView {
     let actionOffsetY = 0;
     let actionRot = 0;
 
-    // Species-specific playful touch reactions (no involuntary swim-time size pulsing)
+    // Pufferfish periodic inflation: strictly 45s normal size -> 15s puffed (60s wall-clock cycle, zero swim-speed coupling!)
+    if (this.speciesId === 'pufferfish') {
+      const cycle = timeSec % 60.0;
+      let puffLevel = 0;
+      if (cycle >= 45.0) {
+        const puffedElapsed = cycle - 45.0; // 0..15s
+        if (puffedElapsed < 0.6) {
+          const u = puffedElapsed / 0.6;
+          puffLevel = u * u * (3 - 2 * u);
+        } else if (puffedElapsed < 14.2) {
+          puffLevel = 1 + Math.sin((puffedElapsed - 0.6) * 3.0) * 0.025;
+        } else {
+          const u = Math.max(0, 1 - (puffedElapsed - 14.2) / 0.8);
+          puffLevel = u * u * (3 - 2 * u);
+        }
+      }
+      if (puffLevel > 0) {
+        const puff = 1 + 0.62 * puffLevel;
+        actionScaleX *= puff;
+        actionScaleY *= puff;
+      }
+    }
+
+    // Species-specific playful touch reactions
     if (this.touchActionTimer > 0) {
       const env = Math.sin(touchProgress * Math.PI);
       switch (this.speciesId) {
@@ -242,6 +265,11 @@ export class CreatureView {
     // Rotation: when facing left (-1), subtract PI so the fish doesn't flip upside down
     if (this.isWalker) {
       this.container.rotation = heading + actionRot;
+    } else if (this.speciesId === 'seahorse' || this.speciesId === 'jellyfish') {
+      // Keep seahorse & jellyfish gently upright instead of pitching strongly
+      const visualFacing = squashX >= 0 ? 1 : -1;
+      const localAngle = visualFacing === 1 ? heading : normalizeAngle(heading - Math.PI);
+      this.container.rotation = clamp(localAngle * 0.22, -0.14, 0.14) + actionRot;
     } else {
       const visualFacing = squashX >= 0 ? 1 : -1;
       const localAngle = visualFacing === 1 ? heading : normalizeAngle(heading - Math.PI);
@@ -280,6 +308,10 @@ export class CreatureView {
     const verts = buffer.data as Float32Array;
     if (this.isWalker) {
       this.deformWalker(verts, c);
+    } else if (this.speciesId === 'jellyfish') {
+      this.deformJellyfish(verts, timeSec, c);
+    } else if (this.speciesId === 'seahorse') {
+      this.deformSeahorse(verts, timeSec, c);
     } else if (c.species.meshRig.deformMode === 'rigid') {
       this.deformRigid(verts);
     } else {
@@ -307,6 +339,40 @@ export class CreatureView {
       );
     }
     buffer.update();
+  }
+
+  private deformJellyfish(verts: Float32Array, timeSec: number, c: CreatureInstance): void {
+    // Keep top bell/head (v <= 0.56) completely steady; ONLY flutter the dangling tentacles below!
+    for (let r = 0; r < this.rows; r++) {
+      const vNorm = this.rows > 1 ? r / (this.rows - 1) : 0.5;
+      const t = vNorm > 0.56 ? (vNorm - 0.56) / 0.44 : 0;
+      const amp = 11.5 * t * t;
+      for (let col = 0; col < this.cols; col++) {
+        const uNorm = this.cols > 1 ? col / (this.cols - 1) : 0.5;
+        const idx = (r * this.cols + col) * 2;
+        const baseX = (uNorm - 0.5) * this.baseWidth;
+        const baseY = (vNorm - 0.5) * this.baseHeight;
+        const flutterX = t > 0 ? Math.sin(timeSec * 4.4 - t * 4.6 + uNorm * 3.8 + c.ageSec * 0.2) * amp : 0;
+        verts[idx] = baseX + flutterX;
+        verts[idx + 1] = baseY;
+      }
+    }
+  }
+
+  private deformSeahorse(verts: Float32Array, timeSec: number, c: CreatureInstance): void {
+    // Very gentle upright seahorse motion: head & torso steady, only subtle curl at the bottom tail tip
+    const bobY = Math.sin(timeSec * 2.2 + c.ageSec * 0.1) * 1.4;
+    for (let r = 0; r < this.rows; r++) {
+      const vNorm = this.rows > 1 ? r / (this.rows - 1) : 0.5;
+      const tailT = vNorm > 0.65 ? (vNorm - 0.65) / 0.35 : 0;
+      const swayX = tailT > 0 ? Math.sin(timeSec * 2.8 - tailT * 2.0) * 3.2 * tailT : 0;
+      for (let col = 0; col < this.cols; col++) {
+        const uNorm = this.cols > 1 ? col / (this.cols - 1) : 0.5;
+        const idx = (r * this.cols + col) * 2;
+        verts[idx] = (uNorm - 0.5) * this.baseWidth + swayX;
+        verts[idx + 1] = (vNorm - 0.5) * this.baseHeight + bobY;
+      }
+    }
   }
 
   private deformRigid(verts: Float32Array): void {
