@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 240" preserveAspectRatio="xMidYMid meet" role="img" aria-labelledby="bw-title bw-desc">
+  <title id="bw-title">파스텔 하늘 아기 고래</title>
+  <desc id="bw-desc">파라메트릭 베지어 곡선과 물줄기 하이라이트로 제작한 둥글고 귀여운 파스텔 아기 고래 일러스트</desc>
+  <defs>
+    <linearGradient id="bw-body" x1="28%" y1="6%" x2="72%" y2="96%">
+      <stop offset="0%" stop-color="#B9E2FF" />
+      <stop offset="48%" stop-color="#7CB8FF" />
+      <stop offset="100%" stop-color="#5386E4" />
+    </linearGradient>
+    <linearGradient id="bw-belly" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="100%" stop-color="#DCF0FF" />
+    </linearGradient>
+    <linearGradient id="bw-spout" x1="0%" y1="100%" x2="0%" y2="0%">
+      <stop offset="0%" stop-color="#7DE8FF" />
+      <stop offset="100%" stop-color="#DFF9FF" />
+    </linearGradient>
+    <linearGradient id="bw-gloss" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.72" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0" />
+    </linearGradient>
+    <clipPath id="bw-body-clip">
+      <path d="M 80.00 146.00 C 88.64 134.48, 94.48 131.28, 118.00 114.00 C 141.52 96.72, 144.88 83.12, 178.00 74.00 C 211.12 64.88, 222.40 66.88, 256.00 76.00 C 289.60 85.12, 300.72 92.32, 318.00 112.00 C 335.28 131.68, 335.20 137.84, 328.00 158.00 C 320.80 178.16, 317.76 185.92, 288.00 196.00 C 258.24 206.08, 243.36 202.88, 204.00 200.00 C 164.64 197.12, 153.28 193.12, 124.00 184.00 C 94.72 174.88, 92.56 171.12, 82.00 162.00 C 71.44 152.88, 71.36 157.52, 80.00 146.00 Z" />
+    </clipPath>
+    <filter id="bw-soft-shadow" x="-12%" y="-12%" width="124%" height="128%">
+      <feDropShadow dx="0" dy="5" stdDeviation="4" flood-color="#143760" flood-opacity="0.22" />
+    </filter>
+  </defs>
+
+  <g id="whale-root" filter="url(#bw-soft-shadow)" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Layer 1: Sparkling water spout -->
+    <g id="water-spout">
+      <path d="M 229 74 Q 222 38 209.74 38.38" fill="none" stroke="url(#bw-spout)" stroke-width="11" />
+      <path d="M 235 74 Q 242 38 254.26 38.38" fill="none" stroke="url(#bw-spout)" stroke-width="11" />
+      <path d="M 229 74 Q 222 38 209.74 38.38" fill="none" stroke="var(--svg-ink, #2A2136)" stroke-width="3.6" />
+      <path d="M 235 74 Q 242 38 254.26 38.38" fill="none" stroke="var(--svg-ink, #2A2136)" stroke-width="3.6" />
+      <circle cx="199.74" cy="34.38" r="6.5" fill="#B6F4FF" stroke="var(--svg-ink, #2A2136)" stroke-width="3" />
+      <circle cx="264.26" cy="34.38" r="6.5" fill="#B6F4FF" stroke="var(--svg-ink, #2A2136)" stroke-width="3" />
+      <polygon points="232.00,14.00 234.26,19.74 240.00,22.00 234.26,24.26 232.00,30.00 229.74,24.26 224.00,22.00 229.74,19.74" fill="#FFF08A" stroke="#E0A82E" stroke-width="1.4" />
+    </g>
+
+    <!-- Layer 2: Tail flukes -->
+    <g id="tail-flukes">
+      <path d="M 84.00 158.00 C 73.44 158.00, 58.96 157.84, 46.00 166.00 C 33.04 174.16, 25.68 185.76, 30.00 192.00 C 34.32 198.24, 49.60 198.24, 64.00 192.00 C 78.40 185.76, 85.20 174.16, 90.00 166.00 C 94.80 157.84, 94.56 158.00, 84.00 158.00 Z" fill="#5F94EB" stroke="var(--svg-ink, #2A2136)" stroke-width="5.5" />
+      <path d="M 86.00 148.00 C 80.24 136.96, 66.88 117.20, 52.00 110.00 C 37.12 102.80, 27.36 109.36, 24.00 118.00 C 20.64 126.64, 25.52 136.88, 38.00 146.00 C 50.48 155.12, 64.48 155.52, 76.00 156.00 C 87.52 156.48, 91.76 159.04, 86.00 148.00 Z" fill="url(#bw-body)" stroke="var(--svg-ink, #2A2136)" stroke-width="5.5" />
+    </g>
+
+    <!-- Layer 3: Plump whale body with clipped cream belly & glossy shine -->
+    <g id="body">
+      <path d="M 80.00 146.00 C 88.64 134.48, 94.48 131.28, 118.00 114.00 C 141.52 96.72, 144.88 83.12, 178.00 74.00 C 211.12 64.88, 222.40 66.88, 256.00 76.00 C 289.60 85.12, 300.72 92.32, 318.00 112.00 C 335.28 131.68, 335.20 137.84, 328.00 158.00 C 320.80 178.16, 317.76 185.92, 288.00 196.00 C 258.24 206.08, 243.36 202.88, 204.00 200.00 C 164.64 197.12, 153.28 193.12, 124.00 184.00 C 94.72 174.88, 92.56 171.12, 82.00 162.00 C 71.44 152.88, 71.36 157.52, 80.00 146.00 Z" fill="url(#bw-body)" />
+      <g clip-path="url(#bw-body-clip)">
+        <!-- Cream underbelly dome -->
+        <ellipse cx="250" cy="194" rx="92" ry="34" fill="url(#bw-belly)" stroke="var(--svg-ink, #2A2136)" stroke-width="4" />
+        <!-- Pleated belly grooves -->
+        <path d="M 194 170 Q 196 186 192 204" fill="none" stroke="#A7CBEB" stroke-width="2.6" />
+        <path d="M 214 170 Q 216 186 212 204" fill="none" stroke="#A7CBEB" stroke-width="2.6" />
+        <path d="M 234 170 Q 236 186 232 204" fill="none" stroke="#A7CBEB" stroke-width="2.6" />
+        <path d="M 254 170 Q 256 186 252 204" fill="none" stroke="#A7CBEB" stroke-width="2.6" />
+        <path d="M 274 170 Q 276 186 272 204" fill="none" stroke="#A7CBEB" stroke-width="2.6" />
+        <path d="M 294 170 Q 296 186 292 204" fill="none" stroke="#A7CBEB" stroke-width="2.6" />
+        <!-- Subtle top candy reflection -->
+        <ellipse cx="236" cy="96" rx="54" ry="15" transform="rotate(6 236 96)" fill="url(#bw-gloss)" />
+        <!-- Tiny decorative heart freckles on upper back -->
+        <circle cx="176" cy="108" r="5" fill="#D4EEFF" opacity="0.65" />
+        <circle cx="192" cy="100" r="3.5" fill="#D4EEFF" opacity="0.65" />
+      </g>
+      <path d="M 80.00 146.00 C 88.64 134.48, 94.48 131.28, 118.00 114.00 C 141.52 96.72, 144.88 83.12, 178.00 74.00 C 211.12 64.88, 222.40 66.88, 256.00 76.00 C 289.60 85.12, 300.72 92.32, 318.00 112.00 C 335.28 131.68, 335.20 137.84, 328.00 158.00 C 320.80 178.16, 317.76 185.92, 288.00 196.00 C 258.24 206.08, 243.36 202.88, 204.00 200.00 C 164.64 197.12, 153.28 193.12, 124.00 184.00 C 94.72 174.88, 92.56 171.12, 82.00 162.00 C 71.44 152.88, 71.36 157.52, 80.00 146.00 Z" fill="none" stroke="var(--svg-ink, #2A2136)" stroke-width="5.5" />
+    </g>
+
+    <!-- Layer 4: Cute stubby side flipper -->
+    <g id="side-flipper">
+      <ellipse cx="194" cy="176" rx="28" ry="16" transform="rotate(26 194 176)" fill="url(#bw-body)" stroke="var(--svg-ink, #2A2136)" stroke-width="5.5" />
+      <ellipse cx="190" cy="171" rx="13" ry="5" transform="rotate(26 190 171)" fill="url(#bw-gloss)" opacity="0.7" />
+    </g>
+
+    <!-- Layer 5: Kawaii face -->
+    <g id="face">
+      <circle cx="276" cy="144" r="11.5" fill="#251C32" />
+      <circle cx="272.4" cy="140.4" r="4.4" fill="#FFFFFF" />
+      <circle cx="279.4" cy="147.4" r="2" fill="#FFFFFF" />
+      <ellipse cx="288" cy="161" rx="12" ry="6.8" fill="#FF85AB" opacity="0.76" />
+      <path d="M 296 154 Q 304 164 312 154" fill="none" stroke="var(--svg-ink, #2A2136)" stroke-width="3.8" />
+    </g>
+  </g>
+</svg>

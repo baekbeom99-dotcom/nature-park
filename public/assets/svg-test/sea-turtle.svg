@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 240" preserveAspectRatio="xMidYMid meet" role="img" aria-labelledby="st-title st-desc">
+  <title id="st-title">파스텔 민트 별빛 바다거북</title>
+  <desc id="st-desc">파라메트릭 베지어 곡선과 그라데이션으로 제작한 둥글고 귀여운 파스텔 민트 바다거북 일러스트</desc>
+  <defs>
+    <radialGradient id="st-skin" cx="38%" cy="30%" r="72%">
+      <stop offset="0%" stop-color="#D7FCE6" />
+      <stop offset="52%" stop-color="#8DE2B5" />
+      <stop offset="100%" stop-color="#58B88B" />
+    </radialGradient>
+    <linearGradient id="st-shell" x1="25%" y1="5%" x2="65%" y2="98%">
+      <stop offset="0%" stop-color="#87EFEA" />
+      <stop offset="46%" stop-color="#48C2CC" />
+      <stop offset="100%" stop-color="#2889A0" />
+    </linearGradient>
+    <linearGradient id="st-belly" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFF7CA" />
+      <stop offset="100%" stop-color="#F5D78A" />
+    </linearGradient>
+    <linearGradient id="st-gloss" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.65" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0" />
+    </linearGradient>
+    <clipPath id="st-shell-clip">
+      <path d="M 56.00 142.00 C 49.09 126.03, 50.24 107.04, 67.52 85.44 C 84.80 63.84, 98.05 57.84, 128.00 52.00 C 157.95 46.16, 164.90 46.89, 192.32 61.12 C 219.74 75.35, 229.80 92.35, 242.24 111.28 C 254.68 130.21, 261.21 129.75, 244.16 140.00 C 227.11 150.25, 206.68 151.12, 171.20 154.00 C 135.72 156.88, 123.97 154.88, 96.32 152.00 C 68.67 149.12, 62.91 157.97, 56.00 142.00 Z" />
+    </clipPath>
+    <filter id="st-soft-shadow" x="-12%" y="-12%" width="124%" height="128%">
+      <feDropShadow dx="0" dy="5" stdDeviation="4" flood-color="#133A54" flood-opacity="0.22" />
+    </filter>
+  </defs>
+
+  <g id="turtle-root" filter="url(#st-soft-shadow)" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Layer 1: Rear limbs & back flipper -->
+    <g id="rear-limbs">
+      <path d="M 74.00 138.00 C 62.00 134.64, 46.48 138.80, 34.00 146.00 C 21.52 153.20, 19.12 160.32, 22.00 168.00 C 24.88 175.68, 31.12 179.92, 46.00 178.00 C 60.88 176.08, 77.28 169.60, 84.00 160.00 C 90.72 150.40, 86.00 141.36, 74.00 138.00 Z" fill="url(#st-skin)" stroke="var(--svg-ink, #2A2136)" stroke-width="5.5" />
+      <ellipse cx="222" cy="144" rx="22" ry="13" transform="rotate(24 222 144)" fill="#67C798" stroke="var(--svg-ink, #2A2136)" stroke-width="5" />
+    </g>
+
+    <!-- Layer 2: Soft cream underbelly -->
+    <g id="underbelly">
+      <ellipse cx="158" cy="152" rx="84" ry="25" fill="url(#st-belly)" stroke="var(--svg-ink, #2A2136)" stroke-width="5.5" />
+      <path d="M 96 158 Q 158 170 218 156" fill="none" stroke="#DFB968" stroke-width="3" opacity="0.65" />
+    </g>
+
+    <!-- Layer 3: Plump mint head & neck -->
+    <g id="head">
+      <path d="M 224 126 Q 248 118 262 114 L 266 138 Q 242 146 220 144 Z" fill="url(#st-skin)" stroke="var(--svg-ink, #2A2136)" stroke-width="5.5" />
+      <ellipse cx="286" cy="108" rx="48" ry="41" transform="rotate(6 286 108)" fill="url(#st-skin)" stroke="var(--svg-ink, #2A2136)" stroke-width="5.5" />
+      <!-- Glossy forehead shine -->
+      <ellipse cx="278" cy="88" rx="20" ry="8" transform="rotate(-12 278 88)" fill="url(#st-gloss)" />
+      <!-- Soft mint cheek speckles -->
+      <circle cx="264" cy="104" r="3.5" fill="#52AE82" opacity="0.55" />
+      <circle cx="272" cy="114" r="2.5" fill="#52AE82" opacity="0.55" />
+    </g>
+
+    <!-- Layer 4: Starlight domed carapace shell -->
+    <g id="shell">
+      <path d="M 56.00 142.00 C 49.09 126.03, 50.24 107.04, 67.52 85.44 C 84.80 63.84, 98.05 57.84, 128.00 52.00 C 157.95 46.16, 164.90 46.89, 192.32 61.12 C 219.74 75.35, 229.80 92.35, 242.24 111.28 C 254.68 130.21, 261.21 129.75, 244.16 140.00 C 227.11 150.25, 206.68 151.12, 171.20 154.00 C 135.72 156.88, 123.97 154.88, 96.32 152.00 C 68.67 149.12, 62.91 157.97, 56.00 142.00 Z" fill="url(#st-shell)" />
+      <g clip-path="url(#st-shell-clip)">
+        <!-- Subtle geometric scute arcs -->
+        <path d="M 86 138 Q 108 66 156 58 Q 204 66 222 138" fill="none" stroke="#1E748A" stroke-width="3" opacity="0.28" />
+        <path d="M 60 112 Q 154 96 246 110" fill="none" stroke="#1E748A" stroke-width="3" opacity="0.24" />
+        <!-- Bottom shadow curve -->
+        <path d="M 52 134 Q 152 154 252 132 L 252 162 L 52 162 Z" fill="#1C687C" opacity="0.28" />
+        <!-- Top glass dome highlight -->
+        <ellipse cx="144" cy="72" rx="56" ry="16" transform="rotate(-7 144 72)" fill="url(#st-gloss)" />
+        <!-- Parametric golden stars -->
+        <polygon points="104.88,83.33 110.93,91.42 120.99,90.50 115.16,98.75 119.15,108.04 109.50,105.04 101.90,111.70 101.76,101.60 93.08,96.43 102.65,93.18" fill="#FFF099" stroke="#D9A338" stroke-width="1.6" />
+        <polygon points="156.64,59.18 160.34,71.44 172.71,74.70 162.20,82.00 162.92,94.78 152.73,87.03 140.80,91.67 145.02,79.58 136.92,69.67 149.72,69.95" fill="#FFF6BA" stroke="#D9A338" stroke-width="1.6" />
+        <polygon points="206.64,81.73 207.82,91.77 217.00,96.00 207.82,100.23 206.64,110.27 199.78,102.85 189.86,104.82 194.80,96.00 189.86,87.18 199.78,89.15" fill="#FFE780" stroke="#D9A338" stroke-width="1.6" />
+        <polygon points="132.75,112.07 136.88,119.01 144.96,119.12 139.63,125.20 142.03,132.92 134.60,129.73 128.00,134.39 128.74,126.34 122.26,121.51 130.15,119.72" fill="#FFEFA6" stroke="#D9A338" stroke-width="1.6" />
+        <polygon points="184.85,115.37 186.10,122.68 192.98,125.42 186.43,128.88 185.94,136.27 180.63,131.10 173.45,132.92 176.73,126.28 172.77,120.01 180.11,121.07" fill="#FFE478" stroke="#D9A338" stroke-width="1.6" />
+      </g>
+      <path d="M 56.00 142.00 C 49.09 126.03, 50.24 107.04, 67.52 85.44 C 84.80 63.84, 98.05 57.84, 128.00 52.00 C 157.95 46.16, 164.90 46.89, 192.32 61.12 C 219.74 75.35, 229.80 92.35, 242.24 111.28 C 254.68 130.21, 261.21 129.75, 244.16 140.00 C 227.11 150.25, 206.68 151.12, 171.20 154.00 C 135.72 156.88, 123.97 154.88, 96.32 152.00 C 68.67 149.12, 62.91 157.97, 56.00 142.00 Z" fill="none" stroke="var(--svg-ink, #2A2136)" stroke-width="5.5" />
+      <!-- Cream shell rim accent -->
+      <path d="M 59.84 138.00 C 72.80 141.50, 81.92 148.25, 111.68 152.00 C 141.44 155.75, 146.00 156.75, 178.88 153.00 C 211.76 149.25, 227.12 141.00, 243.20 137.00" fill="none" stroke="#FFF4BE" stroke-width="6.5" opacity="0.92" />
+      <path d="M 59.84 138.00 C 72.80 141.50, 81.92 148.25, 111.68 152.00 C 141.44 155.75, 146.00 156.75, 178.88 153.00 C 211.76 149.25, 227.12 141.00, 243.20 137.00" fill="none" stroke="var(--svg-ink, #2A2136)" stroke-width="3" opacity="0.7" />
+    </g>
+
+    <!-- Layer 5: Foreground wing flipper -->
+    <g id="front-flipper">
+      <path d="M 184.00 140.00 C 197.44 138.56, 212.00 138.56, 224.00 152.00 C 236.00 165.44, 238.80 180.16, 234.00 196.00 C 229.20 211.84, 219.36 217.52, 204.00 218.00 C 188.64 218.48, 178.64 212.40, 170.00 198.00 C 161.36 183.60, 164.64 171.92, 168.00 158.00 C 171.36 144.08, 170.56 141.44, 184.00 140.00 Z" fill="url(#st-skin)" stroke="var(--svg-ink, #2A2136)" stroke-width="5.5" />
+      <ellipse cx="204" cy="174" rx="10" ry="18" transform="rotate(14 204 174)" fill="url(#st-gloss)" opacity="0.7" />
+      <circle cx="192" cy="192" r="4.2" fill="#4BA87C" opacity="0.45" />
+      <circle cx="208" cy="200" r="3.2" fill="#4BA87C" opacity="0.45" />
+    </g>
+
+    <!-- Layer 6: Kawaii face details -->
+    <g id="face">
+      <circle cx="300" cy="101" r="11" fill="#251C32" />
+      <circle cx="296.6" cy="97.4" r="4.2" fill="#FFFFFF" />
+      <circle cx="303.2" cy="104.2" r="1.9" fill="#FFFFFF" />
+      <ellipse cx="306" cy="120" rx="11.5" ry="6.5" fill="#FF85AB" opacity="0.76" />
+      <path d="M 315 113 Q 322 121 329 113" fill="none" stroke="var(--svg-ink, #2A2136)" stroke-width="3.6" />
+    </g>
+  </g>
+</svg>

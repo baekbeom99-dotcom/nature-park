@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Nature Park — Parametric SVG 생물 일러스트 테스트 2종</title>
+    <style>
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      body {
+        min-height: 100vh;
+        background: linear-gradient(180deg, #0b395c 0%, #07223a 100%);
+        color: #f8fafc;
+        font-family: system-ui, 'Noto Sans KR', sans-serif;
+        padding: 28px 20px 48px;
+      }
+      .wrap { max-width: 1040px; margin: 0 auto; display: flex; flex-direction: column; gap: 22px; }
+      header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
+      h1 { font-size: 24px; }
+      p.sub { color: #bae6fd; font-size: 14px; margin-top: 4px; }
+      .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px; }
+      .card {
+        background: rgba(255, 255, 255, 0.08);
+        border: 1.5px solid rgba(255, 255, 255, 0.16);
+        border-radius: 24px;
+        padding: 18px;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+      .stage {
+        border-radius: 18px;
+        padding: 20px;
+        display: grid;
+        place-items: center;
+        min-height: 250px;
+        background: linear-gradient(180deg, #6fd3f5 0%, #2b9ce0 65%, #1c7fc4 100%);
+        box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.28);
+      }
+      .stage.light { background: #f8fafc; }
+      .stage img {
+        width: 100%;
+        max-width: 340px;
+        height: auto;
+        animation: bob 3.2s ease-in-out infinite;
+      }
+      @keyframes bob {
+        0%, 100% { transform: translateY(0) rotate(-1.5deg); }
+        50% { transform: translateY(-8px) rotate(1.5deg); }
+      }
+      .meta { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+      .tag {
+        background: rgba(56, 189, 248, 0.2);
+        border: 1px solid rgba(125, 211, 252, 0.45);
+        color: #e0f2fe;
+        border-radius: 999px;
+        padding: 4px 12px;
+        font-size: 12px;
+        font-weight: 700;
+      }
+      .controls { display: flex; gap: 8px; }
+      button {
+        border: 1.5px solid rgba(255, 255, 255, 0.22);
+        background: rgba(255, 255, 255, 0.12);
+        color: #fff;
+        border-radius: 14px;
+        padding: 8px 14px;
+        font-size: 13px;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      button.active { background: #fbbf24; color: #0f172a; border-color: #fde68a; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header>
+        <div>
+          <h1>✨ Parametric SVG 생물 일러스트 테스트 시안 (2종)</h1>
+          <p class="sub">파라메트릭 베지어 곡선 + 다층 그라데이션 + 클립패스 하이라이트로 제작한 SVG 벡터 시안입니다.</p>
+        </div>
+        <div class="controls">
+          <button id="bg-ocean" class="active" onclick="setBg('ocean')">🌊 바다 배경</button>
+          <button id="bg-light" onclick="setBg('light')">⬜ 흰 배경</button>
+        </div>
+      </header>
+
+      <div class="grid">
+        <section class="card">
+          <div class="meta">
+            <h2>🐢 테스트 1: 파스텔 민트 별빛 바다거북</h2>
+            <span class="tag">360×240 SVG</span>
+          </div>
+          <div class="stage" data-stage>
+            <img src="./assets/svg-test/sea-turtle.svg" alt="파스텔 민트 별빛 바다거북 SVG" />
+          </div>
+          <p class="sub">Catmull-Rom 부드러운 등껍질 곡선, 클립패스 내부 별 문양·광택 하이라이트, 크림 테두리, 부드러운 드롭섀도우 적용.</p>
+        </section>
+
+        <section class="card">
+          <div class="meta">
+            <h2>🐳 테스트 2: 파스텔 하늘 아기 고래</h2>
+            <span class="tag">360×240 SVG</span>
+          </div>
+          <div class="stage" data-stage>
+            <img src="./assets/svg-test/baby-whale.svg" alt="파스텔 하늘 아기 고래 SVG" />
+          </div>
+          <p class="sub">둥근 곡선 몸체, 극좌표 물줄기·별 반짝임, 클립패스 주름 배, 캔디 광택 하이라이트, 카와이 눈·볼터치 적용.</p>
+        </section>
+      </div>
+    </div>
+
+    <script>
+      function setBg(mode) {
+        document.querySelectorAll('[data-stage]').forEach((el) => {
+          el.classList.toggle('light', mode === 'light');
+        });
+        document.getElementById('bg-ocean').classList.toggle('active', mode === 'ocean');
+        document.getElementById('bg-light').classList.toggle('active', mode === 'light');
+      }
+    </script>
+  </body>
+</html>
