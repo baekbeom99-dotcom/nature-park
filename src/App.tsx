@@ -191,7 +191,7 @@ export default function App() {
   );
 
   const handleSubmitDrawing = useCallback(
-    async (drawing: SubmittedDrawing) => {
+    async (drawing: SubmittedDrawing & { source?: 'digital' | 'scan' }) => {
       const id = `student-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
       const record: CreatureRecord = {
         id,
@@ -201,7 +201,7 @@ export default function App() {
         biomeId: 'ocean',
         nickname: drawing.nickname,
         studentName: drawing.studentName || undefined,
-        source: 'digital',
+        source: drawing.source ?? 'digital',
         visibility: 'active',
         textureRef: { kind: 'local-blob', blobKey: `tex:${id}`, thumbBlobKey: `thumb:${id}` },
         scale: 1.05,

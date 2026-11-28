@@ -4,17 +4,20 @@ import { useUiStore } from '../state/uiStore';
 import type { WorldPort } from './worldPort';
 import { CreaturePalette } from './CreaturePalette';
 import { ColoringStudio, type SubmittedDrawing } from './ColoringStudio';
+import { PaperScanPanel } from './PaperScanPanel';
 import './hud.css';
 
 export const HUD_IDLE_MS = 5000;
 export const KIOSK_LONGPRESS_MS = 1000;
+
+export type GallerySubTab = 'digital' | 'print' | 'scan';
 
 export interface ObservationHUDProps {
   world: WorldPort;
   species: SpeciesDefinition[];
   myDrawings?: CreatureRecord[];
   getCanvas?: () => HTMLCanvasElement | null;
-  onSubmitDrawing?: (drawing: SubmittedDrawing) => Promise<void> | void;
+  onSubmitDrawing?: (drawing: SubmittedDrawing & { source?: 'digital' | 'scan' }) => Promise<void> | void;
 }
 
 export function ObservationHUD({
@@ -32,6 +35,7 @@ export function ObservationHUD({
   const populationTotal = useUiStore((s) => s.populationTotal);
   const undoToast = useUiStore((s) => s.undoToast);
   const [clearMenu, setClearMenu] = useState(false);
+  const [galleryTab, setGalleryTab] = useState<GallerySubTab>('digital');
   const [badgePop, setBadgePop] = useState(false);
   const prevPopRef = useRef(populationTotal);
   const longPress = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -192,15 +196,68 @@ export function ObservationHUD({
       {mode === 'gallery' && (
         <div
           data-testid="gallery-overlay"
-          style={{ position: 'absolute', inset: 0, pointerEvents: 'auto', zIndex: 40 }}
+          className="np-gallery-shell"
         >
-          <ColoringStudio
-            onBack={() => switchMode('observation')}
-            onSubmit={async (drawing) => {
-              await onSubmitDrawing?.(drawing);
-              switchMode('observation');
-            }}
-          />
+          <div className="np-gallery-switcher" role="tablist" aria-label="갤러리 작업 선택">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={galleryTab === 'digital'}
+              className={galleryTab === 'digital' ? 'active' : ''}
+              onClick={() => setGalleryTab('digital')}
+            >
+              🖌️ 디지털 색칠
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={galleryTab === 'print'}
+              className={galleryTab === 'print' ? 'active' : ''}
+              onClick={() => setGalleryTab('print')}
+            >
+              🖨️ 도안 인쇄
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={galleryTab === 'scan'}
+              className={galleryTab === 'scan' ? 'active' : ''}
+              onClick={() => setGalleryTab('scan')}
+            >
+              📸 종이 스캔
+            </button>
+          </div>
+          <div className="np-gallery-body">
+            {galleryTab === 'digital' && (
+              <ColoringStudio
+                onBack={() => switchMode('observation')}
+                onSubmit={async (drawing) => {
+                  await onSubmitDrawing?.({ ...drawing, source: 'digital' });
+                  switchMode('observation');
+                }}
+              />
+            )}
+            {galleryTab === 'print' && (
+              <PaperScanPanel
+                mode="print"
+                onBack={() => switchMode('observation')}
+                onSubmit={async (drawing) => {
+                  await onSubmitDrawing?.(drawing);
+                  switchMode('observation');
+                }}
+              />
+            )}
+            {galleryTab === 'scan' && (
+              <PaperScanPanel
+                mode="scan"
+                onBack={() => switchMode('observation')}
+                onSubmit={async (drawing) => {
+                  await onSubmitDrawing?.(drawing);
+                  switchMode('observation');
+                }}
+              />
+            )}
+          </div>
         </div>
       )}
     </div>

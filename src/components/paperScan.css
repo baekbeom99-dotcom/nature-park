@@ -1,0 +1,247 @@
+.np-pscan {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: linear-gradient(180deg, #0b3556 0%, #07223a 100%);
+  color: #fff;
+  font-family: system-ui, 'Noto Sans KR', sans-serif;
+  pointer-events: auto;
+  user-select: none;
+  overflow: hidden;
+}
+
+.np-pscan button {
+  min-width: 48px;
+  min-height: 48px;
+  font-size: 16px;
+  font-weight: 600;
+  border: 1.5px solid rgba(255, 255, 255, 0.16);
+  border-radius: 18px;
+  padding: 0 14px;
+  cursor: pointer;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.1);
+  transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.np-pscan button:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.np-pscan button:active:not(:disabled) {
+  transform: scale(0.94);
+}
+
+.np-pscan button:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.np-pscan button[aria-selected='true'],
+.np-pscan button[aria-pressed='true'],
+.np-pscan button.active {
+  background: #fbbf24;
+  color: #0f172a;
+  border-color: #fde68a;
+  box-shadow: 0 4px 14px rgba(251, 191, 36, 0.38);
+}
+
+.np-pscan-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  background: rgba(5, 22, 38, 0.72);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.np-pscan-templates {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 2px 4px;
+}
+
+.np-pscan-primary {
+  background: linear-gradient(135deg, #22d3ee, #0284c7) !important;
+  border-color: #7dd3fc !important;
+  font-weight: 800 !important;
+  padding: 0 20px !important;
+  box-shadow: 0 4px 16px rgba(14, 165, 233, 0.45);
+}
+
+.np-pscan-print-body {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr 320px;
+  gap: 18px;
+  padding: 18px;
+  min-height: 0;
+}
+
+.np-pscan-sheet-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
+}
+
+.np-pscan-sheet-canvas {
+  max-height: 78vh;
+  max-width: 100%;
+  aspect-ratio: 1240 / 1754;
+  background: #ffffff;
+  border-radius: 16px;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+}
+
+.np-pscan-side {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 20px;
+  padding: 16px;
+  overflow-y: auto;
+}
+
+.np-pscan-tip {
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(125, 211, 252, 0.35);
+  border-radius: 14px;
+  padding: 12px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #e0f2fe;
+}
+
+.np-pscan-scan-body {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr 1fr 310px;
+  gap: 16px;
+  padding: 16px;
+  min-height: 0;
+}
+
+.np-pscan-source-card,
+.np-pscan-result-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 20px;
+  padding: 14px;
+  min-height: 0;
+}
+
+.np-pscan-source-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.np-pscan-quad-box {
+  position: relative;
+  flex: 1;
+  min-height: 240px;
+  background: rgba(4, 18, 32, 0.72);
+  border-radius: 16px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.np-pscan-source-canvas {
+  max-width: 100%;
+  max-height: 100%;
+  display: block;
+}
+
+.np-pscan-handle {
+  position: absolute;
+  width: 48px;
+  height: 48px;
+  margin-left: -24px;
+  margin-top: -24px;
+  border-radius: 50% !important;
+  background: rgba(251, 191, 36, 0.92) !important;
+  color: #0f172a !important;
+  border: 3px solid #ffffff !important;
+  font-size: 13px !important;
+  font-weight: 800 !important;
+  padding: 0 !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+  touch-action: none;
+}
+
+.np-pscan-checkerboard {
+  flex: 1;
+  min-height: 240px;
+  border-radius: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: #e2e8f0;
+  background-image:
+    linear-gradient(45deg, #cbd5e1 25%, transparent 25%),
+    linear-gradient(-45deg, #cbd5e1 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #cbd5e1 75%),
+    linear-gradient(-45deg, transparent 75%, #cbd5e1 75%);
+  background-size: 24px 24px;
+  background-position: 0 0, 0 12px, 12px -12px, -12px 0;
+  overflow: hidden;
+}
+
+.np-pscan-preview-canvas {
+  max-width: 100%;
+  max-height: 100%;
+  aspect-ratio: 1 / 1;
+}
+
+.np-pscan-warning {
+  background: rgba(245, 158, 11, 0.2);
+  border: 1px solid rgba(251, 191, 36, 0.5);
+  color: #fef3c7;
+  padding: 8px 12px;
+  border-radius: 12px;
+  font-size: 13px;
+}
+
+.np-pscan-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.np-pscan-field input[type='text'] {
+  min-height: 48px;
+  border-radius: 14px;
+  border: 1.5px solid rgba(255, 255, 255, 0.25);
+  background: rgba(8, 28, 48, 0.75);
+  color: #fff;
+  padding: 0 14px;
+  font-size: 16px;
+}
+
+.np-pscan-field input[type='range'] {
+  width: 100%;
+  min-height: 32px;
+  accent-color: #38bdf8;
+}
+
+@media (max-width: 1024px) {
+  .np-pscan-print-body,
+  .np-pscan-scan-body {
+    grid-template-columns: 1fr;
+    overflow-y: auto;
+  }
+}
