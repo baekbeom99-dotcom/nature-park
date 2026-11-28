@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import type { CreatureRecord, SpeciesDefinition } from '../types/world';
+import type { BiomeId, CreatureRecord, SpeciesDefinition } from '../types/world';
 import { useUiStore } from '../state/uiStore';
 import type { WorldPort } from './worldPort';
 import { CreaturePalette } from './CreaturePalette';
 import { ColoringStudio, type SubmittedDrawing } from './ColoringStudio';
 import { PaperScanPanel } from './PaperScanPanel';
+import { BiomeSwitcher, EcosystemBar, ClassroomSyncModal } from './Phase4Controls';
 import './hud.css';
 
 export const HUD_IDLE_MS = 5000;
@@ -18,6 +19,13 @@ export interface ObservationHUDProps {
   myDrawings?: CreatureRecord[];
   getCanvas?: () => HTMLCanvasElement | null;
   onSubmitDrawing?: (drawing: SubmittedDrawing & { source?: 'digital' | 'scan' }) => Promise<void> | void;
+  currentBiome?: BiomeId;
+  onSelectBiome?: (id: BiomeId) => void;
+  classroomRoomId?: string | null;
+  classroomRole?: 'host' | 'student';
+  classroomPeers?: number;
+  onConnectClassroom?: (roomId: string, role: 'host' | 'student') => void;
+  onDisconnectClassroom?: () => void;
 }
 
 export function ObservationHUD({
@@ -26,6 +34,13 @@ export function ObservationHUD({
   myDrawings,
   getCanvas,
   onSubmitDrawing,
+  currentBiome = 'ocean',
+  onSelectBiome,
+  classroomRoomId = null,
+  classroomRole = 'host',
+  classroomPeers = 0,
+  onConnectClassroom,
+  onDisconnectClassroom,
 }: ObservationHUDProps) {
   const mode = useUiStore((s) => s.mode);
   const hudVisible = useUiStore((s) => s.hudVisible);
@@ -36,6 +51,9 @@ export function ObservationHUD({
   const undoToast = useUiStore((s) => s.undoToast);
   const [clearMenu, setClearMenu] = useState(false);
   const [galleryTab, setGalleryTab] = useState<GallerySubTab>('digital');
+  const [ecosystemEnabled, setEcosystemEnabled] = useState(false);
+  const [trophicCounts, setTrophicCounts] = useState<{ producer: number; herbivore: number; carnivore: number } | undefined>(undefined);
+  const [syncModalOpen, setSyncModalOpen] = useState(false);
   const [badgePop, setBadgePop] = useState(false);
   const prevPopRef = useRef(populationTotal);
   const longPress = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -73,11 +91,15 @@ export function ObservationHUD({
     };
   }, []);
 
-  // 월드 이벤트 구독 (개체 수 배지)
+  // 월드 이벤트 구독 (개체 수 배지 + 먹이사슬 통계)
   useEffect(() => {
     if (!world.onEvent) return;
     return world.onEvent((e) => {
-      if (e.type === 'POPULATION_CHANGED') useUiStore.getState().setPopulation(e.totalCount, e.bySpecies);
+      if (e.type === 'POPULATION_CHANGED') {
+        useUiStore.getState().setPopulation(e.totalCount, e.bySpecies);
+        if (typeof e.ecosystemEnabled === 'boolean') setEcosystemEnabled(e.ecosystemEnabled);
+        if (e.trophicCounts) setTrophicCounts(e.trophicCounts);
+      }
     });
   }, [world]);
 
@@ -155,7 +177,30 @@ export function ObservationHUD({
           <button aria-pressed={mode === 'gallery'} onClick={() => switchMode('gallery')}>갤러리</button>
         </div>
 
+        {mode === 'observation' && onSelectBiome && (
+          <div style={{ position: 'absolute', top: 16, left: '50%', transform: 'translateX(-50%)', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, pointerEvents: 'none' }}>
+            <BiomeSwitcher currentBiome={currentBiome} onSelectBiome={onSelectBiome} />
+            <EcosystemBar
+              enabled={ecosystemEnabled}
+              trophicCounts={trophicCounts}
+              onToggle={(next) => {
+                setEcosystemEnabled(next);
+                world.enqueue({ type: 'SET_ECOSYSTEM_ENABLED', enabled: next });
+              }}
+            />
+          </div>
+        )}
+
         <div className="np-top-right">
+          {onConnectClassroom && (
+            <button
+              aria-label="교실 연동"
+              aria-pressed={Boolean(classroomRoomId)}
+              onClick={() => setSyncModalOpen(true)}
+            >
+              {classroomRoomId ? `📡 ${classroomRoomId}` : '📡 교실'}
+            </button>
+          )}
           <span className={`np-badge${badgePop ? ' pop' : ''}`} aria-label="생물 수">🐟 {populationTotal}</span>
           <button aria-label="스크린샷" onClick={screenshot}>📷</button>
           <button aria-label="전체화면" onClick={fullscreen}>⛶</button>
@@ -259,6 +304,17 @@ export function ObservationHUD({
             )}
           </div>
         </div>
+      )}
+      {onConnectClassroom && onDisconnectClassroom && (
+        <ClassroomSyncModal
+          open={syncModalOpen}
+          roomId={classroomRoomId}
+          role={classroomRole}
+          connectedPeers={classroomPeers}
+          onClose={() => setSyncModalOpen(false)}
+          onConnect={(code, role) => onConnectClassroom(code, role)}
+          onDisconnect={onDisconnectClassroom}
+        />
       )}
     </div>
   );

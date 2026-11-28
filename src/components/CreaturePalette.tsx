@@ -50,6 +50,17 @@ const SPECIES_EMOJI: Record<string, string> = {
   'baby-whale': '🐋',
   octopus: '🐙',
   seahorse: '🐴',
+  'clover-bush': '🍀',
+  rabbit: '🐰',
+  deer: '🦌',
+  butterfly: '🦋',
+  fox: '🦊',
+  bluebird: '🐦',
+  'cactus-fruit': '🌵',
+  'fennec-fox': '🦊',
+  camel: '🐫',
+  'desert-lizard': '🦎',
+  'desert-hawk': '🦅',
 };
 
 const emojiOf = (sp: SpeciesDefinition) =>

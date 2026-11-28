@@ -1,10 +1,12 @@
 import { Graphics, Texture, type Application, type Ticker } from 'pixi.js';
 import type { BiomePlugin, FoodPellet, Vec2, WorldEvent } from '../../types/world';
-import { createOceanTextures, createSpeciesTextures, type OceanTextures } from '../../biomes/ocean/oceanArtwork';
+import { createLandSpeciesTextures, createLandTextures } from '../../biomes/biomeArtwork';
+import { createOceanTextures, createSpeciesTextures } from '../../biomes/ocean/oceanArtwork';
 import { clamp, lerp } from '../core/vec2';
 import { bodyLength } from '../sim/behaviors';
 import type { SimulationWorld } from '../sim/SimulationWorld';
 import { CreatureView } from '../anim/CreatureView';
+import { LandBiomeScene } from './LandBiomeScene';
 import { OceanScene } from './OceanScene';
 
 const Z_LAYER_THRESHOLD = 0.5;
@@ -20,10 +22,9 @@ export class RenderSystem {
   private readonly app: Application;
   private readonly world: SimulationWorld;
   private readonly biome: BiomePlugin;
-  private readonly oceanTextures: OceanTextures;
   private readonly speciesTextures: Record<string, Texture>;
   private readonly dynamicTextures = new Map<string, Texture>();
-  private readonly scene: OceanScene;
+  private readonly scene: OceanScene | LandBiomeScene;
   private readonly views = new Map<string, CreatureView>();
   private readonly pelletViews = new Map<string, PelletSprite>();
   private readonly rippleRings: { g: Graphics; age: number; maxAge: number }[] = [];
@@ -52,9 +53,14 @@ export class RenderSystem {
     this.app = app;
     this.world = world;
     this.biome = biome;
-    this.oceanTextures = createOceanTextures();
-    this.speciesTextures = createSpeciesTextures();
-    this.scene = new OceanScene(biome, this.oceanTextures);
+    this.speciesTextures = {
+      ...createSpeciesTextures(),
+      ...createLandSpeciesTextures(),
+    };
+    this.scene =
+      biome.id === 'ocean'
+        ? new OceanScene(biome, createOceanTextures())
+        : new LandBiomeScene(biome, createLandTextures(biome.id));
 
     this.app.stage.addChild(this.scene.root);
     this.resize(app.screen.width || biome.worldWidth, app.screen.height || biome.worldHeight);
@@ -128,8 +134,8 @@ export class RenderSystem {
 
   private handleWorldEvent(evt: WorldEvent): void {
     if (evt.type !== 'ECOLOGY_FEEDBACK') return;
-    if (evt.kind === 'food-dropped' || evt.kind === 'spawned') {
-      this.scene.spawnSplashBubbles(evt.x, evt.y, evt.kind === 'spawned' ? 10 : 6);
+    if (evt.kind === 'food-dropped' || evt.kind === 'spawned' || evt.kind === 'born' || evt.kind === 'hid') {
+      this.scene.spawnSplashBubbles(evt.x, evt.y, evt.kind === 'spawned' || evt.kind === 'born' ? 10 : 6);
     } else if (evt.kind === 'ripple') {
       this.spawnRippleRing(evt.x, evt.y);
       this.scene.spawnSplashBubbles(evt.x, evt.y, 4);

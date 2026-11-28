@@ -1,19 +1,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Texture } from 'pixi.js';
-import { createOceanBiome } from './biomes/ocean/oceanBiome';
-import { OCEAN_SPECIES, OCEAN_SPECIES_MAP } from './biomes/ocean/species';
+import { getBiomeBundle } from './biomes/registry';
 import { SimulationWorld } from './engine/sim/SimulationWorld';
 import type { RenderSystem } from './engine/render/RenderSystem';
 import { LocalCreatureRepository } from './storage/localCreatureRepository';
+import { ClassroomSyncRepository } from './storage/classroomSyncRepository';
 import { useUiStore } from './state/uiStore';
 import { PixiStage } from './components/PixiStage';
 import { ObservationHUD } from './components/ObservationHUD';
 import { CreatureBubbleCard } from './components/CreatureBubbleCard';
 import type { SubmittedDrawing } from './components/ColoringStudio';
-import type { CreatureInstance, CreatureRecord } from './types/world';
+import type { BiomeId, CreatureInstance, CreatureRecord } from './types/world';
 
 interface NatureParkDebugApi {
-  getStats: () => { total: number; pellets: number; tick: number; bySpecies: Record<string, number> };
+  getStats: () => { total: number; pellets: number; tick: number; biome: BiomeId; bySpecies: Record<string, number> };
   dropFood: (normX?: number, normY?: number) => void;
   spawn: (speciesId: string) => void;
   stepTicks: (count: number) => void;
@@ -36,16 +36,23 @@ function loadImageAsTexture(url: string): Promise<Texture> {
 }
 
 export default function App() {
-  const biome = useMemo(() => createOceanBiome(), []);
+  const [currentBiome, setCurrentBiome] = useState<BiomeId>('ocean');
+  const bundle = useMemo(() => getBiomeBundle(currentBiome), [currentBiome]);
+  const biome = useMemo(() => bundle.createBiome(), [bundle]);
   const world = useMemo(() => {
-    const w = new SimulationWorld(biome, OCEAN_SPECIES_MAP, 20261128);
+    const w = new SimulationWorld(biome, bundle.speciesMap, 20261128);
     w.spawnInitialLineup();
     return w;
-  }, [biome]);
-  const repo = useMemo(() => new LocalCreatureRepository(), []);
+  }, [biome, bundle]);
+
+  const syncRepo = useMemo(() => new ClassroomSyncRepository(new LocalCreatureRepository()), []);
 
   const [selectedCreature, setSelectedCreature] = useState<CreatureInstance | null>(null);
   const [myDrawings, setMyDrawings] = useState<CreatureRecord[]>([]);
+  const [classroomRoomId, setClassroomRoomId] = useState<string | null>(null);
+  const [classroomRole, setClassroomRole] = useState<'host' | 'student'>('host');
+  const [classroomPeers, setClassroomPeers] = useState(0);
+
   const bubbleRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const renderSystemRef = useRef<RenderSystem | null>(null);
@@ -57,7 +64,7 @@ export default function App() {
       for (const rec of records) {
         if (rec.textureRef.kind === 'builtin') continue;
         try {
-          const url = await repo.resolveTextureUrl(rec);
+          const url = await syncRepo.resolveTextureUrl(rec);
           if (!url) continue;
           const tex = await loadImageAsTexture(url);
           render.registerCreatureTexture(rec.id, tex);
@@ -69,8 +76,14 @@ export default function App() {
         }
       }
     },
-    [repo],
+    [syncRepo],
   );
+
+  // Clear selection when switching biomes
+  useEffect(() => {
+    setSelectedCreature(null);
+    useUiStore.getState().selectCreature(null);
+  }, [currentBiome]);
 
   // Sync initial population count & saved student drawings
   useEffect(() => {
@@ -84,7 +97,7 @@ export default function App() {
     let active = true;
     const loadSaved = async () => {
       try {
-        const list = await repo.list({ biomeId: 'ocean', visibility: 'active' });
+        const list = await syncRepo.list({ biomeId: currentBiome, visibility: 'active' });
         if (!active) return;
         const drawings = list.filter((r) => r.source === 'digital' || r.source === 'scan');
         setMyDrawings(drawings);
@@ -94,12 +107,42 @@ export default function App() {
       }
     };
     void loadSaved();
-    const unsub = repo.subscribe(() => void loadSaved());
+    const unsub = syncRepo.subscribe(() => void loadSaved());
     return () => {
       active = false;
       unsub();
     };
-  }, [world, repo, registerSavedTextures]);
+  }, [world, syncRepo, currentBiome, registerSavedTextures]);
+
+  // Listen for classroom remote submissions & peer count
+  useEffect(() => {
+    const unsubPresence = syncRepo.onPresenceChange((count) => setClassroomPeers(count));
+    const unsubRemote = syncRepo.onRemoteCreature(async (record, textureBlob) => {
+      if (record.biomeId !== currentBiome) return;
+      if (textureBlob) {
+        try {
+          const url = URL.createObjectURL(textureBlob);
+          const tex = await loadImageAsTexture(url);
+          renderSystemRef.current?.registerCreatureTexture(record.id, tex);
+          if (record.textureRef.kind === 'local-blob') {
+            renderSystemRef.current?.registerCreatureTexture(record.textureRef.blobKey, tex);
+          }
+        } catch {
+          // Fallback to species texture
+        }
+      }
+      world.enqueue({
+        type: 'SPAWN_CREATURES',
+        records: [record],
+        at: { normX: 0.5, normY: 0.35 },
+        entry: 'bubble-pop',
+      });
+    });
+    return () => {
+      unsubPresence();
+      unsubRemote();
+    };
+  }, [syncRepo, world, currentBiome]);
 
   // Expose debug helper for deterministic verification
   useEffect(() => {
@@ -114,6 +157,7 @@ export default function App() {
           total: snap.creatures.length,
           pellets: snap.pellets.length,
           tick: snap.tick,
+          biome: currentBiome,
           bySpecies,
         };
       },
@@ -121,7 +165,7 @@ export default function App() {
         world.enqueue({ type: 'DROP_FOOD', normX, normY });
       },
       spawn: (speciesId: string) => {
-        const spec = OCEAN_SPECIES_MAP[speciesId];
+        const spec = bundle.speciesMap[speciesId];
         if (!spec) return;
         world.enqueue({
           type: 'SPAWN_CREATURES',
@@ -151,7 +195,7 @@ export default function App() {
     return () => {
       delete window.__NATURE_PARK_DEBUG__;
     };
-  }, [world]);
+  }, [world, bundle, currentBiome]);
 
   const handleBubblePosition = useCallback((pos: { x: number; y: number } | null) => {
     const el = bubbleRef.current;
@@ -206,21 +250,24 @@ export default function App() {
         textureRef: { kind: 'local-blob', blobKey: `tex:${id}`, thumbBlobKey: `thumb:${id}` },
         scale: 1.05,
         createdAt: Date.now(),
+        roomId: classroomRoomId ?? undefined,
       };
 
-      // Register student's colored canvas immediately into PixiJS RenderSystem
+      // Switch to ocean if drawing an ocean template while on another biome
+      if (currentBiome !== 'ocean') {
+        setCurrentBiome('ocean');
+      }
+
       const customTexture = Texture.from(drawing.textureCanvas);
       renderSystemRef.current?.registerCreatureTexture(id, customTexture);
       renderSystemRef.current?.registerCreatureTexture(`tex:${id}`, customTexture);
 
-      // Persist asynchronously to IndexedDB
       try {
-        await repo.save(record, { texture: drawing.textureBlob, thumb: drawing.thumbBlob });
+        await syncRepo.save(record, { texture: drawing.textureBlob, thumb: drawing.thumbBlob });
       } catch {
-        // Keep swimming even if IndexedDB quota or private mode blocks persistence
+        // Keep swimming even if IndexedDB blocks persistence
       }
 
-      // Spawn right into the upper-center ocean with bubble-pop entrance
       world.enqueue({
         type: 'SPAWN_CREATURES',
         records: [record],
@@ -228,14 +275,31 @@ export default function App() {
         entry: 'bubble-pop',
       });
     },
-    [repo, world],
+    [syncRepo, world, currentBiome, classroomRoomId],
   );
+
+  const handleConnectClassroom = useCallback(
+    (roomId: string, role: 'host' | 'student') => {
+      syncRepo.connect(roomId, role);
+      setClassroomRoomId(roomId);
+      setClassroomRole(role);
+      setClassroomPeers(syncRepo.getConnectedPeers());
+    },
+    [syncRepo],
+  );
+
+  const handleDisconnectClassroom = useCallback(() => {
+    syncRepo.disconnect();
+    setClassroomRoomId(null);
+    setClassroomPeers(0);
+  }, [syncRepo]);
 
   const getCanvas = useCallback(() => canvasRef.current, []);
 
   return (
     <main style={{ position: 'relative', width: '100vw', height: '100vh', overflow: 'hidden' }}>
       <PixiStage
+        key={currentBiome}
         world={world}
         biome={biome}
         onSelectCreature={setSelectedCreature}
@@ -251,10 +315,17 @@ export default function App() {
       />
       <ObservationHUD
         world={world}
-        species={OCEAN_SPECIES}
+        species={bundle.species}
         myDrawings={myDrawings}
         getCanvas={getCanvas}
         onSubmitDrawing={handleSubmitDrawing}
+        currentBiome={currentBiome}
+        onSelectBiome={setCurrentBiome}
+        classroomRoomId={classroomRoomId}
+        classroomRole={classroomRole}
+        classroomPeers={classroomPeers}
+        onConnectClassroom={handleConnectClassroom}
+        onDisconnectClassroom={handleDisconnectClassroom}
       />
     </main>
   );

@@ -32,6 +32,7 @@ import {
   type NeighborEntry,
   type SpawnEntry,
 } from './behaviors';
+import { computeTrophicCounts, stepEcosystem } from './ecosystem';
 
 const MAX_STEPS_PER_FRAME = 5;
 const MAX_FRAME_DELTA_SEC = 0.25;
@@ -91,6 +92,7 @@ export class SimulationWorld {
   private nextEntitySeq = 1;
   private nextPelletSeq = 1;
   private populationDirty = false;
+  private ecosystemEnabled = false;
   private lastClearBackup: ClearBackup | null = null;
 
   constructor(
@@ -213,7 +215,25 @@ export class SimulationWorld {
       }
     }
 
-    // 4. Emit throttled population updates.
+    // 4. Optional food-web ecosystem simulation
+    if (this.ecosystemEnabled) {
+      const ecoChanged = stepEcosystem({
+        biome: this.biome,
+        speciesMap: this.speciesMap,
+        creatures: this.creatures,
+        rng: this.rng,
+        dt,
+        tick: this.tickCount,
+        maxPopulation: this.maxPopulation,
+        nextId: () => `eco-${this.biome.id}-${this.nextEntitySeq++}`,
+        emit: (evt) => this.emit(evt),
+      });
+      if (ecoChanged) {
+        this.populationDirty = true;
+      }
+    }
+
+    // 5. Emit throttled population updates.
     if (this.populationDirty && this.tickCount % POPULATION_EVENT_INTERVAL_TICKS === 0) {
       this.emitPopulation();
       this.populationDirty = false;
@@ -284,6 +304,10 @@ export class SimulationWorld {
         case 'SET_MAX_POPULATION':
           this.maxPopulation = clamp(Math.round(cmd.maxPopulation), 10, HARD_MAX_POPULATION);
           this.enforcePopulationCap();
+          break;
+        case 'SET_ECOSYSTEM_ENABLED':
+          this.ecosystemEnabled = cmd.enabled;
+          this.emitPopulation();
           break;
         case 'RESET_DEFAULT_LINEUP':
           this.creatures.length = 0;
@@ -630,6 +654,8 @@ export class SimulationWorld {
       totalCount: this.creatures.length,
       bySpecies,
       foodCount: this.pellets.length,
+      ecosystemEnabled: this.ecosystemEnabled,
+      trophicCounts: computeTrophicCounts(this.creatures),
     });
   }
 }

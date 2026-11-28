@@ -102,7 +102,11 @@ export function walkerY(biome: BiomePlugin, c: CreatureInstance, x: number): num
 
 export function isWalker(species: SpeciesDefinition): boolean {
   const m = species.locomotion.mode;
-  return m === 'bottom-walk' || m === 'ground-walk' || m === 'burrow';
+  return m === 'bottom-walk' || m === 'ground-walk' || m === 'hop' || m === 'burrow';
+}
+
+export function isAnchored(species: SpeciesDefinition): boolean {
+  return species.locomotion.mode === 'anchored-sway';
 }
 
 export function createCreatureInstance(
@@ -175,7 +179,7 @@ export function createCreatureInstance(
     spawnAlpha: entry === 'lineup' ? 1 : 0,
   };
 
-  if (isWalker(species)) {
+  if (isWalker(species) || isAnchored(species)) {
     c.pos.y = walkerY(biome, c, c.pos.x);
     c.headingRad = 0;
     c.prevHeadingRad = 0;
@@ -475,6 +479,9 @@ export function updateSwimmer(c: CreatureInstance, ctx: BehaviorContext, dt: num
     c.fleeOrigin = null;
     enterState(c, 'wander', randRange(rng, 3, 7));
   }
+  if (c.state === 'hiding' && c.stateTimer <= 0) {
+    enterState(c, 'wander', randRange(rng, 3, 7));
+  }
   if (c.state === 'curious' && c.stateTimer <= 0) {
     c.curiousTarget = null;
     enterState(c, 'wander', randRange(rng, 3, 7));
@@ -487,7 +494,7 @@ export function updateSwimmer(c: CreatureInstance, ctx: BehaviorContext, dt: num
     enterState(c, loc.mode === 'swim-school' ? 'schooling' : 'wander', randRange(rng, 3, 7));
   }
 
-  const busy = c.state === 'fleeing' || c.state === 'eating';
+  const busy = c.state === 'fleeing' || c.state === 'eating' || c.state === 'hiding';
   const pellet = busy ? null : selectFood(c, ctx, false);
   if (pellet && c.state !== 'seeking-food') enterState(c, 'seeking-food', 0);
   if (!pellet && c.state === 'seeking-food') {
@@ -544,8 +551,11 @@ export function updateSwimmer(c: CreatureInstance, ctx: BehaviorContext, dt: num
   resetAcc(loc.maxAccel * 1.6);
   boundaryForce(c, biome);
 
-  // Flee
-  if (c.state === 'fleeing' && c.fleeOrigin) {
+  // Flee / Hide in shelter
+  if (c.state === 'hiding' && c.homePos) {
+    seek(c, c.homePos.x, c.homePos.y, loc.maxSpeed, 1.6, 36);
+    addForce(tmp.x, tmp.y);
+  } else if (c.state === 'fleeing' && c.fleeOrigin) {
     flee(c, c.fleeOrigin.x, c.fleeOrigin.y, loc.maxSpeed, 1.6);
     addForce(tmp.x, tmp.y);
   }
@@ -691,6 +701,9 @@ export function updateSwimmer(c: CreatureInstance, ctx: BehaviorContext, dt: num
       // Jellyfish-like: mostly vertical pulsing drift.
       wx *= 0.3;
       wy = Math.sin(ctx.timeSec * 1.2 + c.animPhase) * 0.8;
+    } else if (loc.mode === 'fly-glide') {
+      // Soaring / fluttering aerial glide.
+      wy += Math.sin(ctx.timeSec * 2.2 + c.animPhase) * 0.35;
     }
     steerToVelocity(c, wx * speed, wy * speed * 0.6, loc.mode === 'swim-school' ? 0.6 : 1.0);
     addForce(tmp.x, tmp.y);
@@ -802,13 +815,19 @@ export function updateWalker(c: CreatureInstance, ctx: BehaviorContext, dt: numb
     c.fleeOrigin = null;
     enterState(c, 'idle', randRange(rng, 1, 3));
   }
+  if (c.state === 'hiding' && c.stateTimer <= 0) {
+    enterState(c, 'idle', randRange(rng, 1, 3));
+  }
   if (c.state === 'eating' && c.stateTimer <= 0) enterState(c, 'idle', randRange(rng, 1.5, 4));
 
-  const busy = c.state === 'fleeing' || c.state === 'eating';
+  const busy = c.state === 'fleeing' || c.state === 'eating' || c.state === 'hiding';
   const pellet = busy ? null : selectFood(c, ctx, true);
   let targetVx = 0;
 
-  if (c.state === 'fleeing' && c.fleeOrigin) {
+  if (c.state === 'hiding' && c.homePos) {
+    const dx = c.homePos.x - c.pos.x;
+    targetVx = Math.abs(dx) > 16 ? Math.sign(dx) * loc.maxSpeed : 0;
+  } else if (c.state === 'fleeing' && c.fleeOrigin) {
     const dir = c.pos.x >= c.fleeOrigin.x ? 1 : -1;
     targetVx = dir * loc.maxSpeed;
   } else if (pellet) {
@@ -852,20 +871,31 @@ export function updateWalker(c: CreatureInstance, ctx: BehaviorContext, dt: numb
   c.vel.x += clamp(dv, -maxDv, maxDv);
   const oldY = c.pos.y;
   c.pos.x = clamp(c.pos.x + c.vel.x * dt, HARD_MARGIN_X, W - HARD_MARGIN_X);
-  c.pos.y = walkerY(biome, c, c.pos.x);
+  const baseGroundY = walkerY(biome, c, c.pos.x);
+  const gait = Math.abs(c.vel.x) / Math.max(1, loc.cruiseSpeed);
+  c.animPhase = (c.animPhase + Math.PI * 2 * (0.4 + 2.6 * gait) * dt) % (Math.PI * 2 * 1000);
+
+  if (loc.mode === 'hop' && gait > 0.1) {
+    const hopHeight = Math.min(36, len * 0.42) * clamp(gait, 0.2, 1.2);
+    c.pos.y = baseGroundY - Math.abs(Math.sin(c.animPhase * 0.5)) * hopHeight;
+  } else {
+    c.pos.y = baseGroundY;
+  }
   c.vel.y = (c.pos.y - oldY) / dt;
 
-  // Body tilt follows the seabed slope (±15°); no facing flip for crabs.
+  // Body tilt follows the terrain slope (±15°)
   const slope = clamp(biome.terrain.getSlopeRad(clamp(c.pos.x / W, 0, 1)), -CRAB_MAX_SLOPE_RAD, CRAB_MAX_SLOPE_RAD);
   const prevH = c.headingRad;
   c.headingRad = Number.isFinite(slope) ? slope : 0;
   c.angularVel = normalizeAngle(c.headingRad - prevH) / dt;
-  c.facing = 1;
-  c.targetFacing = 1;
-  c.flipProgress = 0;
 
-  const gait = Math.abs(c.vel.x) / Math.max(1, loc.cruiseSpeed);
-  c.animPhase = (c.animPhase + Math.PI * 2 * (0.4 + 2.6 * gait) * dt) % (Math.PI * 2 * 1000);
+  if (c.species.meshRig.flipAxis === 'none') {
+    c.facing = 1;
+    c.targetFacing = 1;
+    c.flipProgress = 0;
+  } else {
+    updateFacing(c, dt);
+  }
 }
 
 // ---------------------------------------------------------------------------

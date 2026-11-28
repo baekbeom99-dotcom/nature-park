@@ -203,6 +203,7 @@ export type WorldCommand =
   | { type: 'RESTORE_LAST_CLEAR' }
   | { type: 'SET_TIME_SCALE'; timeScale: number }
   | { type: 'SET_MAX_POPULATION'; maxPopulation: number }
+  | { type: 'SET_ECOSYSTEM_ENABLED'; enabled: boolean }
   | { type: 'RESET_DEFAULT_LINEUP' };
 
 export type WorldEvent =
@@ -211,10 +212,12 @@ export type WorldEvent =
       totalCount: number;
       bySpecies: Record<string, number>;
       foodCount: number;
+      ecosystemEnabled?: boolean;
+      trophicCounts?: { producer: number; herbivore: number; carnivore: number };
     }
   | {
       type: 'ECOLOGY_FEEDBACK';
-      kind: 'ate' | 'spawned' | 'food-dropped' | 'ripple';
+      kind: 'ate' | 'spawned' | 'food-dropped' | 'ripple' | 'born' | 'hid';
       x: number;
       y: number;
       speciesId?: string;

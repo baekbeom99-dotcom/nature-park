@@ -1,0 +1,190 @@
+.np-p4-pill-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 28px;
+  background: rgba(8, 36, 62, 0.65);
+  border: 1.5px solid rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(8px);
+  pointer-events: auto;
+  font-family: system-ui, 'Noto Sans KR', sans-serif;
+}
+
+.np-p4-pill-bar button {
+  min-width: 48px;
+  min-height: 44px;
+  font-size: 15px;
+  font-weight: 700;
+  border: 0;
+  border-radius: 22px;
+  padding: 0 14px;
+  cursor: pointer;
+  color: #e2e8f0;
+  background: transparent;
+  transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.16s ease, color 0.16s ease;
+}
+
+.np-p4-pill-bar button:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.np-p4-pill-bar button[aria-pressed='true'],
+.np-p4-pill-bar button.active {
+  background: #38bdf8;
+  color: #082f49;
+  box-shadow: 0 2px 10px rgba(56, 189, 248, 0.45);
+}
+
+.np-p4-ecobar {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px 6px 6px;
+  border-radius: 28px;
+  background: rgba(8, 36, 62, 0.68);
+  border: 1.5px solid rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(8px);
+  color: #fff;
+  pointer-events: auto;
+  font-family: system-ui, 'Noto Sans KR', sans-serif;
+}
+
+.np-p4-ecobar-btn {
+  min-height: 44px;
+  font-size: 15px;
+  font-weight: 700;
+  border: 0;
+  border-radius: 22px;
+  padding: 0 16px;
+  cursor: pointer;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.np-p4-ecobar-btn[aria-pressed='true'] {
+  background: linear-gradient(135deg, #34d399, #10b981);
+  color: #052e16;
+  box-shadow: 0 2px 12px rgba(16, 185, 129, 0.5);
+}
+
+.np-p4-ecobadges {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 700;
+  color: #e2e8f0;
+  white-space: nowrap;
+}
+
+.np-p4-shield {
+  background: rgba(250, 204, 21, 0.2);
+  border: 1px solid rgba(250, 204, 21, 0.5);
+  color: #fef08a;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 13px;
+}
+
+.np-p4-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(4, 15, 28, 0.76);
+  backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 60;
+  pointer-events: auto;
+  font-family: system-ui, 'Noto Sans KR', sans-serif;
+}
+
+.np-p4-modal {
+  position: relative;
+  width: min(92vw, 440px);
+  background: linear-gradient(180deg, #0f3759 0%, #092238 100%);
+  border: 1.5px solid rgba(125, 211, 252, 0.3);
+  border-radius: 24px;
+  padding: 22px;
+  color: #fff;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.55);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.np-p4-modal h3 {
+  margin: 0;
+  font-size: 22px;
+}
+
+.np-p4-modal button {
+  min-height: 48px;
+  min-width: 48px;
+  border-radius: 16px;
+  border: 1.5px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+  font-size: 16px;
+  font-weight: 700;
+  padding: 0 16px;
+  cursor: pointer;
+}
+
+.np-p4-modal button[aria-pressed='true'],
+.np-p4-modal button.active {
+  background: #fbbf24;
+  color: #0f172a;
+  border-color: #fde68a;
+}
+
+.np-p4-modal-primary {
+  background: linear-gradient(135deg, #22d3ee, #0284c7) !important;
+  border-color: #7dd3fc !important;
+  font-weight: 800 !important;
+}
+
+.np-p4-modal-danger {
+  background: rgba(239, 68, 68, 0.22) !important;
+  border-color: rgba(248, 113, 113, 0.5) !important;
+  color: #fecaca !important;
+}
+
+.np-p4-role-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.np-p4-code-row {
+  display: flex;
+  gap: 8px;
+}
+
+.np-p4-code-row input {
+  flex: 1;
+  min-height: 48px;
+  border-radius: 14px;
+  border: 1.5px solid rgba(255, 255, 255, 0.28);
+  background: rgba(5, 20, 35, 0.8);
+  color: #fff;
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: 4px;
+  text-align: center;
+  padding: 0 12px;
+  text-transform: uppercase;
+}
+
+.np-p4-status-box {
+  background: rgba(16, 185, 129, 0.16);
+  border: 1px solid rgba(52, 211, 153, 0.45);
+  border-radius: 14px;
+  padding: 12px 14px;
+  font-size: 14px;
+  color: #d1fae5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
