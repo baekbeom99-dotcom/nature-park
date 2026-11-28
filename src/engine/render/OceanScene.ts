@@ -257,7 +257,7 @@ export class OceanScene {
     // Interactive breathing anemones (added into nearPropsLayer so Y-sorting applies cleanly!)
     const anemoneSpots: [number, number, number][] = [
       [615, 805, 0.78],
-      [1715, 695, 0.88],
+      [1725, 725, 0.84],
     ];
     for (let i = 0; i < anemoneSpots.length; i++) {
       const [ax, ay, sc] = anemoneSpots[i];
@@ -761,13 +761,14 @@ export class OceanScene {
     place(this.nearPropsLayer, 'coral-orange', 285, 565, 310, 0.94, false, { freq: 0.85, rotAmp: 0.026 });
     place(this.nearPropsLayer, 'tube-coral', 445, 650, 132, 0.92, false, { freq: 1.0, rotAmp: 0.02 });
 
-    // Lush Right-Side Anemone Colony (말미잘 군락지 — strictly Y-sorted: lower Y renders on top!)
-    place(this.nearPropsLayer, 'anemone-orange', 1845, 605, 178, 0.88, true, { freq: 1.65, rotAmp: 0.035, breatheAmp: 0.045, phase: 0.4 });
-    place(this.nearPropsLayer, 'anemone-pink', 1635, 765, 155, 0.88, false, { freq: 1.55, rotAmp: 0.032, breatheAmp: 0.04, phase: 1.1 });
-    place(this.nearPropsLayer, 'anemone-orange', 1735, 795, 162, 0.88, false, { freq: 1.8, rotAmp: 0.038, breatheAmp: 0.048, phase: 2.2 });
-    place(this.nearPropsLayer, 'anemone-pink', 1835, 810, 150, 0.88, true, { freq: 1.7, rotAmp: 0.032, breatheAmp: 0.042, phase: 3.1 });
-    place(this.nearPropsLayer, 'anemone-orange', 1600, 845, 136, 0.88, true, { freq: 1.9, rotAmp: 0.035, breatheAmp: 0.04, phase: 0.8 });
-    place(this.nearPropsLayer, 'anemone-pink', 1715, 865, 142, 0.88, false, { freq: 1.6, rotAmp: 0.03, breatheAmp: 0.04, phase: 1.9 });
+    // Lush Right-Side Anemone Colony (말미잘 군락지 — tightly clustered with gradual Y progression: 700 -> 850)
+    place(this.nearPropsLayer, 'anemone-orange', 1805, 700, 152, 0.88, true, { freq: 1.65, rotAmp: 0.035, breatheAmp: 0.042, phase: 0.4 });
+    // (anemoneSpots[1] sits right here at [1725, 725] in Y-sorted order!)
+    place(this.nearPropsLayer, 'anemone-pink', 1650, 750, 150, 0.88, false, { freq: 1.55, rotAmp: 0.032, breatheAmp: 0.04, phase: 1.1 });
+    place(this.nearPropsLayer, 'anemone-orange', 1785, 775, 156, 0.88, false, { freq: 1.8, rotAmp: 0.038, breatheAmp: 0.045, phase: 2.2 });
+    place(this.nearPropsLayer, 'anemone-pink', 1845, 800, 146, 0.88, true, { freq: 1.7, rotAmp: 0.032, breatheAmp: 0.042, phase: 3.1 });
+    place(this.nearPropsLayer, 'anemone-orange', 1625, 825, 138, 0.88, true, { freq: 1.9, rotAmp: 0.035, breatheAmp: 0.04, phase: 0.8 });
+    place(this.nearPropsLayer, 'anemone-pink', 1730, 850, 144, 0.88, false, { freq: 1.6, rotAmp: 0.03, breatheAmp: 0.04, phase: 1.9 });
 
     // Replace procedural flat kelp ropes with lush AI swaying kelp tufts
     if (map.has('kelp-tall')) {
