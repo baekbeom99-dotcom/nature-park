@@ -1248,543 +1248,590 @@ export function createOceanTextures(): OceanTextures {
 }
 
 // ============================================================================
-// SPECIES TEXTURES — All right-facing (+x = head, left = tail), 2x cartoon vector
+// SPECIES TEXTURES — Kawaii chibi rounded style (right-facing +x = head, left = tail)
 // ============================================================================
 
-function drawCartoonEye(ctx: CanvasRenderingContext2D, x: number, y: number, r: number): void {
+const KAWAII_STROKE = '#2C2238';
+
+function drawKawaiiEye(ctx: CanvasRenderingContext2D, x: number, y: number, r: number): void {
   ctx.save();
-  ctx.fillStyle = '#FFFFFF';
-  ctx.strokeStyle = '#141B2D';
-  ctx.lineWidth = 2.5;
+  ctx.fillStyle = '#261D33';
   ctx.beginPath();
   ctx.arc(x, y, r, 0, Math.PI * 2);
   ctx.fill();
-  ctx.stroke();
 
-  ctx.fillStyle = '#111625';
-  ctx.beginPath();
-  ctx.arc(x + r * 0.2, y, r * 0.56, 0, Math.PI * 2);
-  ctx.fill();
-
+  // Primary bright sparkle catchlight
   ctx.fillStyle = '#FFFFFF';
   ctx.beginPath();
-  ctx.arc(x + r * 0.35, y - r * 0.28, r * 0.24, 0, Math.PI * 2);
+  ctx.arc(x - r * 0.28, y - r * 0.28, r * 0.36, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Tiny secondary glint
+  ctx.beginPath();
+  ctx.arc(x + r * 0.3, y + r * 0.28, r * 0.16, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawKawaiiBlush(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  rx: number,
+  ry: number,
+): void {
+  ctx.save();
+  ctx.fillStyle = 'rgba(255, 132, 168, 0.72)';
+  ctx.beginPath();
+  ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawKawaiiSmile(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  r: number,
+  lineWidth = 3.2,
+): void {
+  ctx.save();
+  ctx.strokeStyle = KAWAII_STROKE;
+  ctx.lineWidth = lineWidth;
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0.18 * Math.PI, 0.82 * Math.PI);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawShellStar(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  rOuter: number,
+  color = '#FFE97F',
+): void {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  const rInner = rOuter * 0.45;
+  for (let i = 0; i < 10; i++) {
+    const r = i % 2 === 0 ? rOuter : rInner;
+    const a = (i * Math.PI) / 5 - Math.PI * 0.5;
+    const px = Math.cos(a) * r;
+    const py = Math.sin(a) * r;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
   ctx.fill();
   ctx.restore();
 }
 
 function buildBlueTangTexture(): Texture {
-  // 260x156, 4px margin around silhouette. Head at right (+x), bright yellow wedge tail at left.
-  const [c, ctx] = makeCanvas(260, 156);
+  // Chubby kawaii pastel royal-blue tang, head right (+x), soft rounded yellow tail left
+  const [c, ctx] = makeCanvas(260, 176);
 
-  // Yellow wedge tail fin on the LEFT (x: 6..58)
-  const tg = ctx.createLinearGradient(6, 78, 60, 78);
-  tg.addColorStop(0, '#FFF163');
-  tg.addColorStop(1, '#F6B819');
+  // Soft rounded butter-yellow heart-like tail on left
+  const tg = ctx.createLinearGradient(8, 88, 66, 88);
+  tg.addColorStop(0, '#FFF380');
+  tg.addColorStop(1, '#FFD038');
   ctx.fillStyle = tg;
-  ctx.strokeStyle = '#182042';
-  ctx.lineWidth = 4.5;
+  ctx.strokeStyle = KAWAII_STROKE;
+  ctx.lineWidth = 5;
   ctx.beginPath();
-  ctx.moveTo(56, 68);
-  ctx.lineTo(8, 36);
-  ctx.quadraticCurveTo(14, 78, 8, 120);
-  ctx.lineTo(56, 88);
+  ctx.moveTo(64, 76);
+  ctx.bezierCurveTo(32, 34, 8, 42, 14, 74);
+  ctx.quadraticCurveTo(24, 88, 14, 102);
+  ctx.bezierCurveTo(8, 134, 32, 142, 64, 100);
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
 
-  // Royal blue oval body (x: 48..252)
-  const bg = ctx.createLinearGradient(140, 14, 140, 142);
-  bg.addColorStop(0, '#5F84FF');
-  bg.addColorStop(0.5, '#3E59F2');
-  bg.addColorStop(1, '#2634B8');
+  // Cute stubby rounded top fin
+  ctx.fillStyle = '#6C92FF';
+  ctx.beginPath();
+  ctx.ellipse(134, 34, 42, 18, -0.08, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Plump mochi-oval blue body
+  ctx.save();
+  const bodyPath = () => {
+    ctx.beginPath();
+    ctx.ellipse(154, 92, 94, 66, 0, 0, Math.PI * 2);
+  };
+  bodyPath();
+  const bg = ctx.createLinearGradient(154, 24, 154, 160);
+  bg.addColorStop(0, '#7AA5FF');
+  bg.addColorStop(0.55, '#5278F8');
+  bg.addColorStop(1, '#3B56D9');
   ctx.fillStyle = bg;
+  ctx.fill();
+
+  ctx.clip();
+  // Soft rounded navy swirl accent
+  ctx.fillStyle = '#253178';
   ctx.beginPath();
-  ctx.moveTo(50, 78);
-  ctx.bezierCurveTo(68, 14, 198, 10, 250, 74);
-  ctx.quadraticCurveTo(256, 78, 250, 84);
-  ctx.bezierCurveTo(198, 146, 68, 142, 50, 78);
+  ctx.moveTo(192, 66);
+  ctx.bezierCurveTo(154, 32, 88, 42, 64, 84);
+  ctx.bezierCurveTo(56, 98, 74, 114, 104, 104);
+  ctx.bezierCurveTo(126, 96, 130, 74, 106, 74);
+  ctx.bezierCurveTo(124, 58, 160, 58, 192, 66);
   ctx.closePath();
+  ctx.fill();
+
+  // Cream-sky soft belly tint
+  ctx.fillStyle = 'rgba(204, 232, 255, 0.34)';
+  ctx.beginPath();
+  ctx.ellipse(164, 148, 72, 24, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Glossy candy forehead highlight
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+  ctx.beginPath();
+  ctx.ellipse(168, 46, 38, 11, -0.1, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  ctx.strokeStyle = KAWAII_STROKE;
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.ellipse(154, 92, 94, 66, 0, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Chubby butter-yellow side flipper
+  ctx.fillStyle = '#FFE055';
+  ctx.lineWidth = 4.2;
+  ctx.beginPath();
+  ctx.ellipse(154, 112, 22, 13, 0.35, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
 
-  // Signature dark navy "palette" swirl marking from eye toward tail
-  ctx.fillStyle = '#131A4B';
-  ctx.beginPath();
-  ctx.moveTo(205, 58);
-  ctx.bezierCurveTo(160, 22, 86, 30, 56, 72);
-  ctx.bezierCurveTo(50, 80, 62, 96, 92, 92);
-  ctx.bezierCurveTo(114, 88, 124, 66, 98, 64);
-  ctx.bezierCurveTo(116, 46, 166, 48, 205, 58);
-  ctx.closePath();
-  ctx.fill();
+  // Kawaii face (big sparkly eye + rosy blush + tiny happy smile)
+  drawKawaiiEye(ctx, 206, 82, 11.5);
+  drawKawaiiBlush(ctx, 214, 102, 11, 6.5);
+  drawKawaiiSmile(ctx, 230, 96, 8, 3.4);
 
-  // Top glossy highlight
-  ctx.fillStyle = 'rgba(185, 220, 255, 0.38)';
-  ctx.beginPath();
-  ctx.ellipse(152, 34, 52, 11, -0.06, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Yellow pectoral fin
-  ctx.fillStyle = '#FFD93B';
-  ctx.strokeStyle = '#182042';
-  ctx.lineWidth = 3.5;
-  ctx.beginPath();
-  ctx.moveTo(175, 92);
-  ctx.quadraticCurveTo(142, 82, 140, 106);
-  ctx.quadraticCurveTo(156, 116, 175, 92);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-
-  drawCartoonEye(ctx, 214, 62, 11);
   return Texture.from(c);
 }
 
 function buildButterflyFishTexture(): Texture {
-  // High-bodied golden-orange striped butterflyfish (top-right in reference image), facing right (+x)
-  const [c, ctx] = makeCanvas(250, 210);
+  // Chubby kawaii dumpling butterflyfish in creamy butter & warm honey stripes
+  const [c, ctx] = makeCanvas(244, 206);
 
-  // Dark tail fin at left
-  ctx.fillStyle = '#3B2212';
-  ctx.strokeStyle = '#2A160B';
-  ctx.lineWidth = 4;
+  // Cute rounded honey tail on left
+  ctx.fillStyle = '#FFB74D';
+  ctx.strokeStyle = KAWAII_STROKE;
+  ctx.lineWidth = 5;
   ctx.beginPath();
-  ctx.moveTo(46, 94);
-  ctx.lineTo(8, 66);
-  ctx.quadraticCurveTo(16, 105, 8, 144);
-  ctx.lineTo(46, 116);
+  ctx.moveTo(60, 92);
+  ctx.bezierCurveTo(26, 62, 8, 74, 16, 104);
+  ctx.bezierCurveTo(8, 134, 26, 146, 60, 116);
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
 
-  // Flowing ventral streamer fin
-  ctx.fillStyle = '#8F4D14';
+  // Soft rounded top & bottom pastel fins
+  ctx.fillStyle = '#FFD166';
   ctx.beginPath();
-  ctx.moveTo(140, 170);
-  ctx.quadraticCurveTo(86, 202, 38, 204);
-  ctx.quadraticCurveTo(84, 184, 112, 162);
-  ctx.closePath();
+  ctx.ellipse(124, 34, 48, 22, -0.18, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.ellipse(122, 174, 42, 18, 0.16, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
 
-  // Body clip path for vertical cream/amber/brown stripes
+  // Chubby rounded oval body with soft peach snout bump
   ctx.save();
-  ctx.beginPath();
-  ctx.moveTo(42, 105);
-  // Swept dorsal crest
-  ctx.bezierCurveTo(50, 22, 145, 6, 175, 16);
-  ctx.quadraticCurveTo(192, 46, 218, 86);
-  // Pointed snout on the right (+x)
-  ctx.lineTo(244, 102);
-  ctx.lineTo(244, 109);
-  ctx.lineTo(216, 122);
-  ctx.bezierCurveTo(180, 178, 72, 184, 42, 105);
-  ctx.closePath();
-
-  const bg = ctx.createLinearGradient(120, 10, 120, 190);
-  bg.addColorStop(0, '#FFB834');
-  bg.addColorStop(0.5, '#F3931C');
-  bg.addColorStop(1, '#FFF3D6');
+  const traceBody = () => {
+    ctx.beginPath();
+    ctx.ellipse(144, 104, 88, 74, 0, 0, Math.PI * 2);
+  };
+  traceBody();
+  const bg = ctx.createLinearGradient(144, 28, 144, 180);
+  bg.addColorStop(0, '#FFE48F');
+  bg.addColorStop(0.55, '#FFBA52');
+  bg.addColorStop(1, '#FFF4D4');
   ctx.fillStyle = bg;
   ctx.fill();
-
   ctx.clip();
-  // Vertical cream and warm brown bands
+
+  // Soft vertical cream & caramel-honey pastel stripes
   const bands: [number, number, string][] = [
-    [68, 22, '#FFF7E4'],
-    [94, 20, '#B56316'],
-    [122, 24, '#FFF7E4'],
-    [150, 22, '#B56316'],
-    [178, 22, '#FFF7E4'],
-    [202, 16, '#8B4510'],
+    [82, 24, '#FFF9E8'],
+    [112, 22, '#E58A38'],
+    [144, 26, '#FFF9E8'],
+    [176, 22, '#E58A38'],
   ];
   for (const [bx, bw, col] of bands) {
     ctx.fillStyle = col;
-    ctx.fillRect(bx - bw * 0.5, 0, bw, 210);
+    ctx.fillRect(bx - bw * 0.5, 10, bw, 190);
   }
 
-  // Glossy dorsal sheen
-  ctx.fillStyle = 'rgba(255,255,255,0.28)';
+  // Glossy candy top highlight
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.48)';
   ctx.beginPath();
-  ctx.ellipse(135, 44, 62, 18, 0.1, 0, Math.PI * 2);
+  ctx.ellipse(152, 50, 44, 13, 0.04, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 
-  // Re-stroke body outline cleanly
-  ctx.strokeStyle = '#2A160B';
-  ctx.lineWidth = 4.5;
+  ctx.strokeStyle = KAWAII_STROKE;
+  ctx.lineWidth = 5;
   ctx.beginPath();
-  ctx.moveTo(42, 105);
-  ctx.bezierCurveTo(50, 22, 145, 6, 175, 16);
-  ctx.quadraticCurveTo(192, 46, 218, 86);
-  ctx.lineTo(244, 102);
-  ctx.lineTo(244, 109);
-  ctx.lineTo(216, 122);
-  ctx.bezierCurveTo(180, 178, 72, 184, 42, 105);
-  ctx.closePath();
+  ctx.ellipse(144, 104, 88, 74, 0, 0, Math.PI * 2);
   ctx.stroke();
 
-  // Dark ocellus eye-spot on upper rear dorsal
-  ctx.fillStyle = '#1E120B';
-  ctx.strokeStyle = '#FFE799';
-  ctx.lineWidth = 2.5;
+  // Cute stubby side fin
+  ctx.fillStyle = '#FFE082';
+  ctx.lineWidth = 4;
   ctx.beginPath();
-  ctx.arc(82, 34, 8, 0, Math.PI * 2);
+  ctx.ellipse(146, 124, 18, 12, 0.25, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
 
-  drawCartoonEye(ctx, 204, 96, 9.5);
+  // Kawaii face
+  drawKawaiiEye(ctx, 194, 94, 11);
+  drawKawaiiBlush(ctx, 202, 114, 11, 6.5);
+  drawKawaiiSmile(ctx, 217, 108, 7.5, 3.4);
+
   return Texture.from(c);
 }
 
 function buildSchoolFishTexture(): Texture {
-  // Small golden-orange / coral anthias school fish, facing right (+x)
-  const [c, ctx] = makeCanvas(140, 76);
+  // Adorable chubby mini mochi fish in pastel coral-peach & sunny butter
+  const [c, ctx] = makeCanvas(144, 96);
 
-  // Forked tail on left
-  ctx.fillStyle = '#FF5E36';
-  ctx.strokeStyle = '#3B1810';
-  ctx.lineWidth = 3.5;
+  // Cute rounded heart-shaped tail on left
+  ctx.fillStyle = '#FF9478';
+  ctx.strokeStyle = KAWAII_STROKE;
+  ctx.lineWidth = 4.2;
   ctx.beginPath();
-  ctx.moveTo(34, 38);
-  ctx.lineTo(6, 14);
-  ctx.lineTo(16, 38);
-  ctx.lineTo(6, 62);
+  ctx.moveTo(42, 48);
+  ctx.bezierCurveTo(18, 20, 4, 28, 12, 48);
+  ctx.bezierCurveTo(4, 68, 18, 76, 42, 48);
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
 
-  // Streamlined body
-  const bg = ctx.createLinearGradient(75, 10, 75, 66);
-  bg.addColorStop(0, '#FF6B3D');
-  bg.addColorStop(0.55, '#FFAE2B');
-  bg.addColorStop(1, '#FFF1B8');
+  // Tiny rounded dorsal fin
+  ctx.fillStyle = '#FF9478';
+  ctx.beginPath();
+  ctx.ellipse(82, 18, 18, 9, -0.1, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Plump oval body
+  const bg = ctx.createLinearGradient(86, 16, 86, 82);
+  bg.addColorStop(0, '#FF9E7A');
+  bg.addColorStop(0.55, '#FFC766');
+  bg.addColorStop(1, '#FFF3C4');
   ctx.fillStyle = bg;
   ctx.beginPath();
-  ctx.moveTo(28, 38);
-  ctx.bezierCurveTo(46, 10, 106, 10, 134, 36);
-  ctx.quadraticCurveTo(137, 38, 134, 41);
-  ctx.bezierCurveTo(106, 66, 46, 66, 28, 38);
-  ctx.closePath();
+  ctx.ellipse(88, 48, 48, 33, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
 
-  // Bright lateral stripe
-  ctx.fillStyle = 'rgba(255, 248, 210, 0.65)';
+  // Glossy shine
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
   ctx.beginPath();
-  ctx.ellipse(82, 42, 36, 7, 0, 0, Math.PI * 2);
+  ctx.ellipse(90, 29, 20, 6.5, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  drawCartoonEye(ctx, 114, 32, 6.5);
+  // Kawaii eye + tiny rosy cheek + smile
+  drawKawaiiEye(ctx, 112, 44, 7);
+  drawKawaiiBlush(ctx, 116, 56, 6.5, 4);
+  drawKawaiiSmile(ctx, 125, 53, 4.5, 2.6);
+
   return Texture.from(c);
 }
 
 function buildClownfishTexture(): Texture {
-  // Bright orange anemonefish with 3 black-rimmed white saddle bars, facing right (+x)
-  const [c, ctx] = makeCanvas(180, 108);
+  // Chubby kawaii tangerine clownfish with 3 soft cream stripes & rosy cheeks
+  const [c, ctx] = makeCanvas(196, 134);
 
-  // Rounded orange paddle tail at left with black tip
-  ctx.fillStyle = '#FF6A1A';
-  ctx.strokeStyle = '#1A120C';
-  ctx.lineWidth = 4;
+  // Cute round paddle tail
+  ctx.fillStyle = '#FF8A4C';
+  ctx.strokeStyle = KAWAII_STROKE;
+  ctx.lineWidth = 4.6;
   ctx.beginPath();
-  ctx.moveTo(38, 44);
-  ctx.bezierCurveTo(4, 20, 4, 88, 38, 64);
-  ctx.closePath();
+  ctx.ellipse(30, 68, 22, 26, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
 
-  // Dorsal & ventral fins with bold black rims
-  ctx.fillStyle = '#FF6A1A';
+  // Rounded bubbly dorsal fins
+  ctx.fillStyle = '#FF8A4C';
   ctx.beginPath();
-  ctx.moveTo(64, 24);
-  ctx.quadraticCurveTo(84, 4, 106, 20);
-  ctx.quadraticCurveTo(124, 6, 144, 24);
-  ctx.closePath();
+  ctx.ellipse(92, 22, 22, 14, -0.1, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.ellipse(128, 24, 18, 12, 0.12, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
 
-  // Body clip for white stripes
+  // Plump oval body clipped for cream bands
   ctx.save();
   ctx.beginPath();
-  ctx.moveTo(32, 54);
-  ctx.bezierCurveTo(50, 16, 138, 14, 174, 52);
-  ctx.quadraticCurveTo(177, 55, 174, 58);
-  ctx.bezierCurveTo(138, 94, 50, 92, 32, 54);
-  ctx.closePath();
-
-  const bg = ctx.createLinearGradient(90, 14, 90, 94);
-  bg.addColorStop(0, '#FF8324');
-  bg.addColorStop(0.55, '#FF5C12');
-  bg.addColorStop(1, '#D93B06');
+  ctx.ellipse(116, 70, 72, 48, 0, 0, Math.PI * 2);
+  const bg = ctx.createLinearGradient(116, 20, 116, 120);
+  bg.addColorStop(0, '#FFA05C');
+  bg.addColorStop(0.55, '#FF7B3A');
+  bg.addColorStop(1, '#F25C22');
   ctx.fillStyle = bg;
   ctx.fill();
   ctx.clip();
 
-  // 3 white bars bordered in black
   const drawStripe = (sx: number, w: number, bulge: number) => {
-    ctx.fillStyle = '#FFFFFF';
-    ctx.strokeStyle = '#1A120C';
-    ctx.lineWidth = 4.5;
+    ctx.fillStyle = '#FFFDF7';
+    ctx.strokeStyle = KAWAII_STROKE;
+    ctx.lineWidth = 4.2;
     ctx.beginPath();
-    ctx.moveTo(sx - w * 0.5, 4);
-    ctx.quadraticCurveTo(sx - w * 0.5 - bulge, 54, sx - w * 0.5, 104);
-    ctx.lineTo(sx + w * 0.5, 104);
-    ctx.quadraticCurveTo(sx + w * 0.5 + bulge, 54, sx + w * 0.5, 4);
+    ctx.moveTo(sx - w * 0.5, 10);
+    ctx.quadraticCurveTo(sx - w * 0.5 - bulge, 70, sx - w * 0.5, 130);
+    ctx.lineTo(sx + w * 0.5, 130);
+    ctx.quadraticCurveTo(sx + w * 0.5 + bulge, 70, sx + w * 0.5, 10);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
   };
-  drawStripe(45, 14, 4);
-  drawStripe(96, 18, 8);
-  drawStripe(142, 16, 5);
+  drawStripe(60, 14, 4);
+  drawStripe(108, 19, 7);
+  drawStripe(150, 15, 4);
+
+  // Glossy shine
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.42)';
+  ctx.beginPath();
+  ctx.ellipse(122, 37, 32, 9, 0, 0, Math.PI * 2);
+  ctx.fill();
   ctx.restore();
 
-  // Outer body stroke
-  ctx.strokeStyle = '#1A120C';
-  ctx.lineWidth = 4.2;
+  // Body outline
+  ctx.strokeStyle = KAWAII_STROKE;
+  ctx.lineWidth = 4.8;
   ctx.beginPath();
-  ctx.moveTo(32, 54);
-  ctx.bezierCurveTo(50, 16, 138, 14, 174, 52);
-  ctx.quadraticCurveTo(177, 55, 174, 58);
-  ctx.bezierCurveTo(138, 94, 50, 92, 32, 54);
-  ctx.closePath();
+  ctx.ellipse(116, 70, 72, 48, 0, 0, Math.PI * 2);
   ctx.stroke();
 
-  // Pectoral fin
-  ctx.fillStyle = '#FF7620';
+  // Cute stubby side flipper
+  ctx.fillStyle = '#FF9452';
+  ctx.lineWidth = 4;
   ctx.beginPath();
-  ctx.ellipse(122, 62, 15, 11, 0.2, 0, Math.PI * 2);
+  ctx.ellipse(118, 84, 16, 11, 0.25, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
 
-  drawCartoonEye(ctx, 156, 46, 7.5);
+  // Kawaii face
+  drawKawaiiEye(ctx, 158, 62, 8.5);
+  drawKawaiiBlush(ctx, 164, 78, 8.5, 5);
+  drawKawaiiSmile(ctx, 175, 74, 6, 3);
+
   return Texture.from(c);
 }
 
 function buildCrabTexture(): Texture {
-  // Symmetrical front-facing orange crab matching the center of the reference image
-  const [c, ctx] = makeCanvas(220, 160);
-  const cx = 110;
-  const cy = 96;
+  // Adorable kawaii chibi coral-pink crab matching the uploaded reference sticker sheets
+  const [c, ctx] = makeCanvas(224, 176);
+  const cx = 112;
+  const cy = 108;
 
-  ctx.strokeStyle = '#5B1A06';
-  ctx.lineWidth = 4;
-
-  // 3 pairs of jointed walking legs on left and right
+  // 3 pairs of short stubby cute curved legs
   for (const side of [-1, 1]) {
     for (let leg = 0; leg < 3; leg++) {
-      const bx = cx + side * (36 + leg * 8);
-      const by = cy + 12 + leg * 5;
-      const kx = cx + side * (66 + leg * 11);
-      const ky = cy + 2 + leg * 11;
-      const fx = cx + side * (58 + leg * 14);
-      const fy = 148 - leg * 3;
+      const bx = cx + side * (38 + leg * 7);
+      const by = cy + 12 + leg * 6;
+      const kx = cx + side * (68 + leg * 9);
+      const ky = cy + 8 + leg * 11;
+      const fx = cx + side * (62 + leg * 12);
+      const fy = 158 - leg * 4;
 
-      ctx.strokeStyle = '#5B1A06';
-      ctx.lineWidth = 9;
+      ctx.strokeStyle = KAWAII_STROKE;
+      ctx.lineWidth = 12;
       ctx.beginPath();
       ctx.moveTo(bx, by);
       ctx.quadraticCurveTo(kx, ky, fx, fy);
       ctx.stroke();
 
-      ctx.strokeStyle = '#F25A18';
-      ctx.lineWidth = 5;
+      ctx.strokeStyle = '#FF7461';
+      ctx.lineWidth = 5.5;
       ctx.beginPath();
       ctx.moveTo(bx, by);
       ctx.quadraticCurveTo(kx, ky, fx, fy);
       ctx.stroke();
     }
 
-    // Raised pincer arms & big claws (like the cheering crab in reference)
+    // Cute chubby raised arms & rounded mitten claws
     ctx.save();
     const ax = cx + side * 44;
     const ay = cy - 10;
-    const cxClaw = cx + side * 76;
-    const cyClaw = 42;
+    const cxClaw = cx + side * 72;
+    const cyClaw = 48;
 
-    ctx.strokeStyle = '#5B1A06';
-    ctx.lineWidth = 12;
+    ctx.strokeStyle = KAWAII_STROKE;
+    ctx.lineWidth = 14;
     ctx.beginPath();
     ctx.moveTo(ax, ay);
-    ctx.quadraticCurveTo(cx + side * 72, cy - 28, cxClaw, cyClaw);
+    ctx.quadraticCurveTo(cx + side * 68, cy - 28, cxClaw, cyClaw + 12);
     ctx.stroke();
-    ctx.strokeStyle = '#F4621A';
+    ctx.strokeStyle = '#FF7B66';
     ctx.lineWidth = 7;
     ctx.stroke();
 
-    // Pincer head
-    const cg = ctx.createRadialGradient(cxClaw - side * 6, cyClaw - 8, 3, cxClaw, cyClaw, 28);
-    cg.addColorStop(0, '#FFB54A');
-    cg.addColorStop(0.6, '#F25816');
-    cg.addColorStop(1, '#A92A06');
+    // Chubby rounded heart-mitten claw
+    const cg = ctx.createRadialGradient(cxClaw - side * 6, cyClaw - 6, 4, cxClaw, cyClaw, 28);
+    cg.addColorStop(0, '#FFA996');
+    cg.addColorStop(0.55, '#FF6F5C');
+    cg.addColorStop(1, '#E04D3E');
     ctx.fillStyle = cg;
-    ctx.strokeStyle = '#5B1A06';
-    ctx.lineWidth = 3.8;
+    ctx.strokeStyle = KAWAII_STROKE;
+    ctx.lineWidth = 4.6;
     ctx.beginPath();
-    ctx.moveTo(cxClaw - side * 12, cyClaw + 14);
-    ctx.bezierCurveTo(
-      cxClaw - side * 26,
-      cyClaw - 18,
-      cxClaw + side * 4,
-      cyClaw - 34,
-      cxClaw + side * 16,
-      cyClaw - 24,
-    );
-    ctx.lineTo(cxClaw + side * 4, cyClaw - 6);
-    ctx.lineTo(cxClaw + side * 20, cyClaw - 12);
-    ctx.bezierCurveTo(
-      cxClaw + side * 24,
-      cyClaw + 8,
-      cxClaw + side * 6,
-      cyClaw + 22,
-      cxClaw - side * 12,
-      cyClaw + 14,
-    );
+    ctx.arc(cxClaw, cyClaw, 24, 0.25 * Math.PI, 1.85 * Math.PI);
+    ctx.lineTo(cxClaw + side * 2, cyClaw - 2);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
+
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.42)';
+    ctx.beginPath();
+    ctx.ellipse(cxClaw - side * 6, cyClaw - 9, 8, 5, -0.3, 0, Math.PI * 2);
+    ctx.fill();
     ctx.restore();
   }
 
-  // Round orange-red carapace shell
-  const sg = ctx.createRadialGradient(cx - 12, cy - 16, 6, cx, cy, 56);
-  sg.addColorStop(0, '#FFB649');
-  sg.addColorStop(0.55, '#F45D18');
-  sg.addColorStop(1, '#B32E08');
+  // Plump rounded mochi crab body
+  ctx.save();
+  const sg = ctx.createRadialGradient(cx - 12, cy - 18, 8, cx, cy, 62);
+  sg.addColorStop(0, '#FFA38E');
+  sg.addColorStop(0.55, '#FF725E');
+  sg.addColorStop(1, '#E34B3B');
   ctx.fillStyle = sg;
-  ctx.strokeStyle = '#5B1A06';
-  ctx.lineWidth = 4;
+  ctx.strokeStyle = KAWAII_STROKE;
+  ctx.lineWidth = 5;
   ctx.beginPath();
-  ctx.ellipse(cx, cy, 48, 32, 0, 0, Math.PI * 2);
+  ctx.ellipse(cx, cy, 56, 40, 0, 0, Math.PI * 2);
   ctx.fill();
-  ctx.stroke();
 
-  // Cute eye stalks & big cartoon eyes
-  for (const side of [-1, 1]) {
-    const ex = cx + side * 16;
-    const ey = cy - 30;
-    ctx.strokeStyle = '#5B1A06';
-    ctx.lineWidth = 6;
-    ctx.beginPath();
-    ctx.moveTo(ex, cy - 18);
-    ctx.lineTo(ex, ey);
-    ctx.stroke();
-    drawCartoonEye(ctx, ex, ey - 4, 8.5);
-  }
-
-  // Friendly smile
-  ctx.strokeStyle = '#5B1A06';
-  ctx.lineWidth = 3;
+  ctx.clip();
+  // Soft cream-peach tummy oval
+  ctx.fillStyle = 'rgba(255, 232, 214, 0.55)';
   ctx.beginPath();
-  ctx.arc(cx, cy - 2, 14, 0.2, Math.PI - 0.2);
+  ctx.ellipse(cx, cy + 24, 38, 18, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Glossy head highlight
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.4)';
+  ctx.beginPath();
+  ctx.ellipse(cx - 14, cy - 22, 22, 8, -0.15, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  ctx.strokeStyle = KAWAII_STROKE;
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.ellipse(cx, cy, 56, 40, 0, 0, Math.PI * 2);
   ctx.stroke();
+
+  // Wide-set adorable kawaii eyes + pink blush cheeks + sweet tiny smile
+  drawKawaiiEye(ctx, cx - 20, cy - 6, 8.5);
+  drawKawaiiEye(ctx, cx + 20, cy - 6, 8.5);
+  drawKawaiiBlush(ctx, cx - 32, cy + 6, 9, 5.5);
+  drawKawaiiBlush(ctx, cx + 32, cy + 6, 9, 5.5);
+  drawKawaiiSmile(ctx, cx, cy - 1, 9, 3.5);
 
   return Texture.from(c);
 }
 
 function buildSeaTurtleTexture(): Texture {
-  // Side-profile green sea turtle swimming right (+x), head at right, flippers below/ahead
-  const [c, ctx] = makeCanvas(320, 190);
+  // Adorable pastel mint-green chibi sea turtle with turquoise star-patterned shell (from reference!)
+  const [c, ctx] = makeCanvas(310, 206);
 
-  // Rear left flipper & tiny tail at left
-  ctx.fillStyle = '#4B9B47';
-  ctx.strokeStyle = '#1B3E1B';
-  ctx.lineWidth = 4;
+  // Cute stubby rear mint flipper & tiny tail on left
+  ctx.fillStyle = '#8FE3B6';
+  ctx.strokeStyle = KAWAII_STROKE;
+  ctx.lineWidth = 5;
   ctx.beginPath();
-  ctx.moveTo(58, 108);
-  ctx.quadraticCurveTo(16, 114, 8, 134);
-  ctx.quadraticCurveTo(32, 142, 68, 122);
-  ctx.closePath();
+  ctx.ellipse(42, 128, 28, 15, -0.25, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
 
-  // Head extending to the right (+x)
-  const hg = ctx.createLinearGradient(230, 62, 310, 116);
-  hg.addColorStop(0, '#7ED968');
-  hg.addColorStop(1, '#47963E');
+  // Plump rounded mint head on right (+x)
+  const hg = ctx.createRadialGradient(258, 78, 8, 256, 92, 44);
+  hg.addColorStop(0, '#C2F7D8');
+  hg.addColorStop(0.6, '#8FE3B6');
+  hg.addColorStop(1, '#68C496');
   ctx.fillStyle = hg;
   ctx.beginPath();
-  ctx.moveTo(224, 84);
-  ctx.bezierCurveTo(254, 62, 306, 66, 312, 92);
-  ctx.bezierCurveTo(314, 112, 276, 122, 224, 110);
-  ctx.closePath();
+  ctx.ellipse(254, 92, 42, 36, 0.08, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
 
-  // Cream plastron (underbelly)
-  ctx.fillStyle = '#F3E59A';
+  // Soft pastel cream underbelly
+  ctx.fillStyle = '#FFF2BA';
   ctx.beginPath();
-  ctx.moveTo(56, 102);
-  ctx.quadraticCurveTo(142, 140, 232, 104);
-  ctx.lineTo(226, 94);
-  ctx.lineTo(60, 94);
-  ctx.closePath();
+  ctx.ellipse(144, 126, 84, 24, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
 
-  // Domed patterned carapace shell
+  // Domed turquoise-teal shell with golden pastel stars
   ctx.save();
-  ctx.beginPath();
-  ctx.moveTo(46, 102);
-  ctx.bezierCurveTo(62, 22, 208, 18, 236, 98);
-  ctx.quadraticCurveTo(142, 114, 46, 102);
-  ctx.closePath();
-
-  const cg = ctx.createLinearGradient(140, 24, 140, 110);
-  cg.addColorStop(0, '#B78137');
-  cg.addColorStop(0.55, '#8E5A1E');
-  cg.addColorStop(1, '#5D370D');
+  const shellPath = () => {
+    ctx.beginPath();
+    ctx.moveTo(52, 118);
+    ctx.bezierCurveTo(64, 28, 214, 24, 232, 112);
+    ctx.quadraticCurveTo(142, 132, 52, 118);
+    ctx.closePath();
+  };
+  shellPath();
+  const cg = ctx.createLinearGradient(142, 26, 142, 126);
+  cg.addColorStop(0, '#6AD8D6');
+  cg.addColorStop(0.55, '#46B5C2');
+  cg.addColorStop(1, '#308FA3');
   ctx.fillStyle = cg;
   ctx.fill();
   ctx.clip();
 
-  // Scute tiles on shell
-  ctx.fillStyle = '#D7A04E';
-  ctx.strokeStyle = '#4B2A08';
-  ctx.lineWidth = 3.5;
-  const scutes: [number, number, number, number][] = [
-    [94, 58, 24, 18],
-    [144, 52, 28, 20],
-    [194, 62, 24, 18],
-    [74, 92, 22, 14],
-    [120, 90, 26, 14],
-    [168, 90, 26, 14],
-    [212, 92, 20, 14],
-  ];
-  for (const [sx, sy, rx, ry] of scutes) {
-    ctx.beginPath();
-    ctx.ellipse(sx, sy, rx, ry, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-  }
+  // Cute pastel golden stars on the shell (just like the reference sticker!)
+  drawShellStar(ctx, 102, 78, 15, '#FFE885');
+  drawShellStar(ctx, 150, 62, 18, '#FFF09E');
+  drawShellStar(ctx, 194, 84, 14, '#FFE885');
+  drawShellStar(ctx, 136, 102, 12, '#FFF2AD');
+  drawShellStar(ctx, 178, 110, 11, '#FFE885');
+
+  // Glossy shell highlight
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+  ctx.beginPath();
+  ctx.ellipse(134, 48, 46, 12, -0.08, 0, Math.PI * 2);
+  ctx.fill();
   ctx.restore();
 
-  // Shell outline
-  ctx.strokeStyle = '#1B3E1B';
-  ctx.lineWidth = 4.5;
+  // Shell rim & outline
+  ctx.strokeStyle = KAWAII_STROKE;
+  ctx.lineWidth = 5;
   ctx.beginPath();
-  ctx.moveTo(46, 102);
-  ctx.bezierCurveTo(62, 22, 208, 18, 236, 98);
-  ctx.quadraticCurveTo(142, 114, 46, 102);
+  ctx.moveTo(52, 118);
+  ctx.bezierCurveTo(64, 28, 214, 24, 232, 112);
+  ctx.quadraticCurveTo(142, 132, 52, 118);
   ctx.closePath();
   ctx.stroke();
 
-  // Large sweeping foreground wing-flipper
-  const fg = ctx.createLinearGradient(160, 100, 235, 178);
-  fg.addColorStop(0, '#7ED968');
-  fg.addColorStop(1, '#3D8738');
+  // Chubby rounded foreground mint wing-flipper
+  const fg = ctx.createLinearGradient(164, 114, 214, 190);
+  fg.addColorStop(0, '#B2F2CE');
+  fg.addColorStop(1, '#6AC899');
   ctx.fillStyle = fg;
   ctx.beginPath();
-  ctx.moveTo(192, 102);
-  ctx.bezierCurveTo(228, 112, 244, 162, 214, 182);
-  ctx.bezierCurveTo(184, 174, 162, 134, 168, 104);
-  ctx.closePath();
+  ctx.ellipse(184, 150, 24, 44, 0.35, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
 
-  drawCartoonEye(ctx, 284, 84, 9);
+  // Kawaii turtle face
+  drawKawaiiEye(ctx, 266, 84, 9.5);
+  drawKawaiiBlush(ctx, 272, 102, 9.5, 5.5);
+  drawKawaiiSmile(ctx, 284, 97, 7, 3.4);
+
   return Texture.from(c);
 }
 
