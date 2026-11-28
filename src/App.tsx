@@ -45,7 +45,10 @@ export default function App() {
     return w;
   }, [biome, bundle]);
 
-  const syncRepo = useMemo(() => new ClassroomSyncRepository(new LocalCreatureRepository()), []);
+  const syncRepo = useMemo(
+    () => new ClassroomSyncRepository({ localRepo: new LocalCreatureRepository() }),
+    [],
+  );
 
   const [selectedCreature, setSelectedCreature] = useState<CreatureInstance | null>(null);
   const [myDrawings, setMyDrawings] = useState<CreatureRecord[]>([]);
@@ -117,12 +120,11 @@ export default function App() {
   // Listen for classroom remote submissions & peer count
   useEffect(() => {
     const unsubPresence = syncRepo.onPresenceChange((count) => setClassroomPeers(count));
-    const unsubRemote = syncRepo.onRemoteCreature(async (record, textureBlob) => {
+    const unsubRemote = syncRepo.onRemoteCreature(async (record, textureUrl) => {
       if (record.biomeId !== currentBiome) return;
-      if (textureBlob) {
+      if (textureUrl) {
         try {
-          const url = URL.createObjectURL(textureBlob);
-          const tex = await loadImageAsTexture(url);
+          const tex = await loadImageAsTexture(textureUrl);
           renderSystemRef.current?.registerCreatureTexture(record.id, tex);
           if (record.textureRef.kind === 'local-blob') {
             renderSystemRef.current?.registerCreatureTexture(record.textureRef.blobKey, tex);
