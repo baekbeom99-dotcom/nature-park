@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import QRCode from 'qrcode';
 import type { BiomeId } from '../types/world';
 import './phase4.css';
 
@@ -95,6 +96,10 @@ export function ClassroomSyncModal({
 }: ClassroomSyncModalProps) {
   const [selectedRole, setSelectedRole] = useState<'host' | 'student'>(role);
   const [codeInput, setCodeInput] = useState<string>(roomId ?? '1234');
+  const [lanIps, setLanIps] = useState<string[]>([]);
+  const [selectedOrigin, setSelectedOrigin] = useState<string>('');
+  const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     setSelectedRole(role);
@@ -104,10 +109,79 @@ export function ClassroomSyncModal({
     if (roomId) setCodeInput(roomId);
   }, [roomId]);
 
+  // Fetch LAN IP from relay server so QR points to a phone-reachable address
+  useEffect(() => {
+    if (!open || typeof window === 'undefined') return;
+    const fallbackOrigin = window.location.origin;
+    setSelectedOrigin((prev) => prev || fallbackOrigin);
+
+    const isLocal =
+      window.location.hostname === '127.0.0.1' || window.location.hostname === 'localhost';
+    if (!isLocal || typeof fetch !== 'function') return;
+
+    let active = true;
+    fetch('/api/classroom/info')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((info: { lanIps?: string[]; primaryIp?: string; port?: number } | null) => {
+        if (!active || !info) return;
+        const ips = info.lanIps ?? [];
+        setLanIps(ips);
+        if (info.primaryIp && info.primaryIp !== '127.0.0.1') {
+          setSelectedOrigin(`http://${info.primaryIp}:${info.port ?? window.location.port}`);
+        }
+      })
+      .catch(() => {
+        // Keep current origin if relay info endpoint is not present
+      });
+    return () => {
+      active = false;
+    };
+  }, [open]);
+
+  const activeCode = roomId ?? (codeInput.trim().toUpperCase().slice(0, 4) || '1234');
+  const studentJoinUrl =
+    selectedOrigin && activeCode
+      ? `${selectedOrigin}/?room=${encodeURIComponent(activeCode)}&role=student`
+      : '';
+
+  // Generate scannable QR code whenever room/origin changes for host mode
+  useEffect(() => {
+    if (!open || !roomId || role !== 'host' || !studentJoinUrl) {
+      setQrDataUrl(null);
+      return;
+    }
+    let active = true;
+    QRCode.toDataURL(studentJoinUrl, {
+      width: 200,
+      margin: 2,
+      color: { dark: '#0f172a', light: '#ffffff' },
+    })
+      .then((url) => {
+        if (active) setQrDataUrl(url);
+      })
+      .catch(() => {
+        if (active) setQrDataUrl(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [open, roomId, role, studentJoinUrl]);
+
   if (!open) return null;
 
   const cleanCode = codeInput.trim().toUpperCase().slice(0, 4);
   const isConnected = Boolean(roomId);
+
+  const handleCopyUrl = async () => {
+    if (!studentJoinUrl) return;
+    try {
+      await navigator.clipboard?.writeText(studentJoinUrl);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } catch {
+      // ignore clipboard errors
+    }
+  };
 
   const handleRandomize = () => {
     setCodeInput(generateRoomCode());
@@ -169,15 +243,83 @@ export function ClassroomSyncModal({
         </label>
 
         {isConnected ? (
-          <div className="np-p4-status-box" role="status">
+          <div className="np-p4-status-box" role="status" style={{ flexDirection: 'column', gap: 10 }}>
             <span>
               🟢 연결됨: <strong>{roomId}</strong> ({role === 'host' ? '대형 화면' : '학생 기기'}) · 참여 기기{' '}
               <strong>{connectedPeers}</strong>대
             </span>
+            {role === 'host' && (
+              <div className="np-p4-qr-box" data-testid="classroom-qr-box">
+                {qrDataUrl && (
+                  <img
+                    src={qrDataUrl}
+                    alt={`방 ${roomId} 학생 접속 QR 코드`}
+                    width={184}
+                    height={184}
+                    style={{ borderRadius: 12, background: '#fff', padding: 6 }}
+                  />
+                )}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6, flex: 1, minWidth: 0 }}>
+                  <strong style={{ fontSize: 14, color: '#fef08a' }}>
+                    📱 학생 폰·태블릿으로 QR 스캔
+                  </strong>
+                  <span style={{ fontSize: 12, color: '#cbd5e1', lineHeight: 1.4 }}>
+                    같은 Wi-Fi에서 QR을 스캔하면 바로 색칠·사진 촬영 화면이 열리고, 완성 작품이 이 화면으로 실시간 전송됩니다.
+                  </span>
+                  <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                    <code
+                      style={{
+                        fontSize: 11,
+                        background: 'rgba(15, 23, 42, 0.7)',
+                        padding: '6px 8px',
+                        borderRadius: 8,
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                        flex: 1,
+                      }}
+                    >
+                      {studentJoinUrl}
+                    </code>
+                    <button
+                      type="button"
+                      onClick={() => void handleCopyUrl()}
+                      style={{ minWidth: 64, minHeight: 34, fontSize: 12, padding: '0 10px' }}
+                    >
+                      {copied ? '✓ 복사됨' : '링크복사'}
+                    </button>
+                  </div>
+                  {lanIps.length > 1 && (
+                    <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+                      {lanIps.map((ip) => {
+                        const port = typeof window !== 'undefined' ? window.location.port || '5188' : '5188';
+                        const cand = `http://${ip}:${port}`;
+                        return (
+                          <button
+                            key={ip}
+                            type="button"
+                            onClick={() => setSelectedOrigin(cand)}
+                            style={{
+                              minWidth: 0,
+                              minHeight: 28,
+                              fontSize: 11,
+                              padding: '0 8px',
+                              opacity: selectedOrigin === cand ? 1 : 0.65,
+                            }}
+                          >
+                            {ip}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
           </div>
         ) : (
           <div style={{ fontSize: 13, color: '#94a3b8' }} role="status">
-            ⚪ 현재 오프라인 (이 기기에만 저장 중)
+            ⚪ 현재 오프라인 (이 기기에만 저장 중) — <strong>연결하기</strong>를 누르면 학생 접속용 QR 코드가 생성됩니다.
           </div>
         )}
 

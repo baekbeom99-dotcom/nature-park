@@ -101,6 +101,8 @@ export class ClassroomSyncRepository implements CreatureRepository {
   private roomId: string | null = null;
   private role: ClassroomRole = 'student';
   private channel: BroadcastChannelLike | null = null;
+  private eventSource: EventSource | null = null;
+  private ssePeerCount = 0;
 
   private readonly connectedPeers = new Set<string>();
   private readonly seenCreatureIds = new Set<string>();
@@ -144,14 +146,14 @@ export class ClassroomSyncRepository implements CreatureRepository {
   }
 
   getConnectedPeers(): number {
-    return this.connectedPeers.size;
+    return Math.max(this.connectedPeers.size, this.ssePeerCount);
   }
 
   connect(roomId: string, role: ClassroomRole): void {
     const normalized = roomId.trim().toUpperCase();
     if (!normalized) return;
 
-    if (this.channel) {
+    if (this.channel || this.eventSource) {
       this.disconnect();
     }
 
@@ -159,19 +161,63 @@ export class ClassroomSyncRepository implements CreatureRepository {
     this.role = role;
 
     const ch = this.channelFactory(`nature-park-room-${normalized}`);
-    if (!ch) return;
+    if (ch) {
+      this.channel = ch;
+      ch.onmessage = (event: { data: unknown }) => {
+        void this.handleWireMessage(event.data as WireMessage);
+      };
 
-    this.channel = ch;
-    ch.onmessage = (event: { data: unknown }) => {
-      void this.handleWireMessage(event.data as WireMessage);
-    };
+      const hello: WireMessage = {
+        type: 'PEER_HELLO',
+        senderId: this.deviceId,
+        role: this.role,
+      };
+      ch.postMessage(hello);
+    }
 
-    const hello: WireMessage = {
-      type: 'PEER_HELLO',
-      senderId: this.deviceId,
-      role: this.role,
-    };
-    ch.postMessage(hello);
+    // Also connect to LAN HTTP/SSE classroom relay if available in browser
+    if (
+      typeof EventSource !== 'undefined' &&
+      typeof window !== 'undefined' &&
+      window.location.protocol.startsWith('http')
+    ) {
+      try {
+        const es = new EventSource(`/api/classroom/stream?room=${encodeURIComponent(normalized)}`);
+        es.addEventListener('peers', (ev: MessageEvent) => {
+          try {
+            const payload = JSON.parse(String(ev.data)) as { count?: number };
+            if (typeof payload.count === 'number') {
+              this.ssePeerCount = payload.count;
+              this.emitPresence();
+            }
+          } catch {
+            // ignore malformed SSE frame
+          }
+        });
+        es.addEventListener('creature', (ev: MessageEvent) => {
+          try {
+            const payload = JSON.parse(String(ev.data)) as {
+              senderId: string;
+              record: CreatureRecord;
+              textureDataUrl?: string;
+              thumbDataUrl?: string;
+            };
+            void this.handleWireMessage({
+              type: 'CREATURE_SUBMITTED',
+              senderId: payload.senderId,
+              record: payload.record,
+              textureDataUrl: payload.textureDataUrl,
+              thumbDataUrl: payload.thumbDataUrl,
+            });
+          } catch {
+            // ignore malformed SSE frame
+          }
+        });
+        this.eventSource = es;
+      } catch {
+        // Offline / no relay server available — BroadcastChannel still works
+      }
+    }
   }
 
   disconnect(): void {
@@ -186,9 +232,15 @@ export class ClassroomSyncRepository implements CreatureRepository {
       this.channel.close();
       this.channel = null;
     }
+    if (this.eventSource) {
+      this.eventSource.close();
+      this.eventSource = null;
+    }
     this.roomId = null;
-    if (this.connectedPeers.size > 0) {
-      this.connectedPeers.clear();
+    const hadPeers = this.connectedPeers.size > 0 || this.ssePeerCount > 0;
+    this.connectedPeers.clear();
+    this.ssePeerCount = 0;
+    if (hadPeers) {
       this.emitPresence();
     }
   }
@@ -210,7 +262,7 @@ export class ClassroomSyncRepository implements CreatureRepository {
   }
 
   private emitPresence(): void {
-    const count = this.connectedPeers.size;
+    const count = this.getConnectedPeers();
     for (const cb of this.presenceListeners) {
       cb(count);
     }
@@ -298,17 +350,40 @@ export class ClassroomSyncRepository implements CreatureRepository {
     this.seenCreatureIds.add(stamped.id);
     const saved = await this.localRepo.save(stamped, blobs);
 
-    if (this.channel) {
+    if (this.roomId && (this.channel || this.eventSource || typeof fetch === 'function')) {
       const textureDataUrl = blobs?.texture ? await blobToDataUrl(blobs.texture) : undefined;
       const thumbDataUrl = blobs?.thumb ? await blobToDataUrl(blobs.thumb) : undefined;
-      const wire: WireMessage = {
-        type: 'CREATURE_SUBMITTED',
-        senderId: this.deviceId,
-        record: saved,
-        textureDataUrl,
-        thumbDataUrl,
-      };
-      this.channel.postMessage(wire);
+      if (this.channel) {
+        const wire: WireMessage = {
+          type: 'CREATURE_SUBMITTED',
+          senderId: this.deviceId,
+          record: saved,
+          textureDataUrl,
+          thumbDataUrl,
+        };
+        this.channel.postMessage(wire);
+      }
+      if (
+        typeof fetch === 'function' &&
+        typeof window !== 'undefined' &&
+        window.location.protocol.startsWith('http')
+      ) {
+        try {
+          await fetch('/api/classroom/submit', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              roomId: this.roomId,
+              senderId: this.deviceId,
+              record: saved,
+              textureDataUrl,
+              thumbDataUrl,
+            }),
+          });
+        } catch {
+          // Offline / relay unavailable — local IndexedDB save already succeeded
+        }
+      }
     }
 
     return saved;

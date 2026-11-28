@@ -56,6 +56,33 @@ export default function App() {
   const [classroomRoomId, setClassroomRoomId] = useState<string | null>(null);
   const [classroomRole, setClassroomRole] = useState<'host' | 'student'>('host');
   const [classroomPeers, setClassroomPeers] = useState(0);
+  const [arrivalBanner, setArrivalBanner] = useState<string | null>(null);
+  const arrivalTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const showBanner = useCallback((msg: string) => {
+    setArrivalBanner(msg);
+    if (arrivalTimerRef.current) clearTimeout(arrivalTimerRef.current);
+    arrivalTimerRef.current = setTimeout(() => setArrivalBanner(null), 4000);
+  }, []);
+
+  // Auto-join classroom room when opened via QR code (?room=XXXX&role=student)
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const roomParam = params.get('room')?.trim().toUpperCase().slice(0, 4);
+    const roleParam = params.get('role') === 'host' ? 'host' : 'student';
+    if (!roomParam) return;
+
+    syncRepo.connect(roomParam, roleParam);
+    setClassroomRoomId(roomParam);
+    setClassroomRole(roleParam);
+    setClassroomPeers(syncRepo.getConnectedPeers());
+
+    if (roleParam === 'student') {
+      useUiStore.getState().setMode('gallery');
+      world.enqueue({ type: 'SET_TIME_SCALE', timeScale: 0 });
+      showBanner(`📡 방 ${roomParam}에 연결되었어요! 색칠하거나 사진을 찍어 큰 화면으로 보내세요.`);
+    }
+  }, [syncRepo, world, showBanner]);
 
   const bubbleRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -122,7 +149,9 @@ export default function App() {
   useEffect(() => {
     const unsubPresence = syncRepo.onPresenceChange((count) => setClassroomPeers(count));
     const unsubRemote = syncRepo.onRemoteCreature(async (record, textureUrl) => {
-      if (record.biomeId !== currentBiome) return;
+      if (record.biomeId !== currentBiome) {
+        setCurrentBiome(record.biomeId);
+      }
       if (textureUrl) {
         try {
           const tex = await loadImageAsTexture(textureUrl);
@@ -137,15 +166,17 @@ export default function App() {
       world.enqueue({
         type: 'SPAWN_CREATURES',
         records: [record],
-        at: { normX: 0.5, normY: 0.35 },
+        at: { normX: 0.5, normY: record.biomeId === 'ocean' ? 0.35 : 0.72 },
         entry: 'bubble-pop',
       });
+      const who = record.studentName ? `${record.studentName} 학생의 ` : '';
+      showBanner(`🎉 ${who}'${record.nickname}' 작품이 도착했어요!`);
     });
     return () => {
       unsubPresence();
       unsubRemote();
     };
-  }, [syncRepo, world, currentBiome]);
+  }, [syncRepo, world, currentBiome, showBanner]);
 
   // Expose debug helper for deterministic verification
   useEffect(() => {
@@ -268,6 +299,10 @@ export default function App() {
         // Keep moving even if IndexedDB blocks persistence
       }
 
+      if (classroomRoomId && classroomRole === 'student') {
+        showBanner(`✨ '${record.nickname}' 작품을 큰 화면(방 ${classroomRoomId})으로 보냈어요!`);
+      }
+
       if (currentBiome !== targetBiome) {
         setCurrentBiome(targetBiome);
       } else {
@@ -279,7 +314,7 @@ export default function App() {
         });
       }
     },
-    [syncRepo, world, currentBiome, classroomRoomId],
+    [syncRepo, world, currentBiome, classroomRoomId, classroomRole, showBanner],
   );
 
   const handleConnectClassroom = useCallback(
@@ -331,6 +366,11 @@ export default function App() {
         onConnectClassroom={handleConnectClassroom}
         onDisconnectClassroom={handleDisconnectClassroom}
       />
+      {arrivalBanner && (
+        <div className="np-arrival-banner" role="status">
+          {arrivalBanner}
+        </div>
+      )}
     </main>
   );
 }
