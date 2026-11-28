@@ -14,6 +14,24 @@ const Z_HYSTERESIS = 0.05;
 const DEPTH_SORT_INTERVAL_SEC = 0.5;
 const QUALITY_WINDOW_SEC = 2.0;
 
+const HIGH_RES_SPRITE_IDS = [
+  'sea-turtle',
+  'baby-whale',
+  'blue-tang',
+  'butterfly-fish',
+  'school-fish',
+  'clownfish',
+  'crab',
+  'jellyfish',
+  'pufferfish',
+  'octopus',
+  'seahorse',
+  'clover-bush',
+  'deer',
+] as const;
+
+const loadedHighResCache = new Map<string, Texture>();
+
 interface PelletSprite {
   g: Graphics;
 }
@@ -57,6 +75,10 @@ export class RenderSystem {
       ...createSpeciesTextures(),
       ...createLandSpeciesTextures(),
     };
+    for (const [id, tex] of loadedHighResCache) {
+      this.speciesTextures[id] = tex;
+    }
+    this.preloadHighResSprites();
     this.scene =
       biome.id === 'ocean'
         ? new OceanScene(biome, createOceanTextures())
@@ -83,6 +105,35 @@ export class RenderSystem {
       }
     };
     document.addEventListener('visibilitychange', this.visibilityHandler);
+  }
+
+  /** Loads high-craft transparent kawaii PNG sprites and upgrades active views seamlessly. */
+  private preloadHighResSprites(): void {
+    if (typeof Image === 'undefined') return;
+    const base = import.meta.env.BASE_URL ?? '/';
+    for (const id of HIGH_RES_SPRITE_IDS) {
+      if (loadedHighResCache.has(id)) continue;
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = () => {
+        if (this.destroyed) return;
+        const tex = Texture.from(img);
+        loadedHighResCache.set(id, tex);
+        this.speciesTextures[id] = tex;
+        // Recreate existing views of this species on next sync so they swap to the PNG sprite
+        const snap = this.world.getSnapshot();
+        for (const c of snap.creatures) {
+          if (c.species.id === id && c.record.textureRef.kind === 'builtin') {
+            const oldView = this.views.get(c.record.id);
+            if (oldView) {
+              oldView.destroy();
+              this.views.delete(c.record.id);
+            }
+          }
+        }
+      };
+      img.src = `${base}assets/sprites/${id}.png`;
+    }
   }
 
   onBubblePosition(cb: (pos: { x: number; y: number } | null) => void): void {

@@ -631,3 +631,74 @@ export function renderTemplateLayers(templateId: string, size = 512): TemplateLa
 
   return { outlineCanvas, maskData, width: size, height: size };
 }
+
+const ASSET_TEMPLATE_SPECIES = new Set([
+  'sea-turtle',
+  'baby-whale',
+  'blue-tang',
+  'butterfly-fish',
+  'school-fish',
+  'clownfish',
+  'crab',
+  'jellyfish',
+  'pufferfish',
+  'octopus',
+  'seahorse',
+  'clover-bush',
+  'deer',
+]);
+
+function loadImageEl(url: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => resolve(img);
+    img.onerror = reject;
+    img.src = url;
+  });
+}
+
+/**
+ * Loads pixel-exact kawaii coloring outline & region-ID mask extracted from the
+ * real creature sprite PNG when available, falling back to procedural layers.
+ */
+export async function loadTemplateLayersAsync(
+  templateId: string,
+  size = 512,
+): Promise<TemplateLayers> {
+  const meta = COLORING_TEMPLATES.find((t) => t.id === templateId);
+  if (!meta || !ASSET_TEMPLATE_SPECIES.has(meta.speciesId) || typeof Image === 'undefined') {
+    return renderTemplateLayers(templateId, size);
+  }
+
+  const base = import.meta.env.BASE_URL ?? '/';
+  try {
+    const [outImg, maskImg] = await Promise.all([
+      loadImageEl(`${base}assets/templates/${meta.speciesId}-outline.png`),
+      loadImageEl(`${base}assets/templates/${meta.speciesId}-mask.png`),
+    ]);
+
+    const [outlineCanvas, outCtx] = createCanvas(size);
+    const [, maskCtx] = createCanvas(size);
+    if (!outCtx || !maskCtx) {
+      return renderTemplateLayers(templateId, size);
+    }
+
+    outCtx.clearRect(0, 0, size, size);
+    outCtx.drawImage(outImg, 0, 0, size, size);
+
+    maskCtx.imageSmoothingEnabled = false;
+    maskCtx.clearRect(0, 0, size, size);
+    maskCtx.drawImage(maskImg, 0, 0, size, size);
+    const imgData = maskCtx.getImageData(0, 0, size, size).data;
+    const maskData = new Uint8Array(size * size);
+    for (let i = 0; i < maskData.length; i++) {
+      const off = i * 4;
+      maskData[i] = imgData[off + 3] > 64 ? imgData[off] : 0;
+    }
+
+    return { outlineCanvas, maskData, width: size, height: size };
+  } catch {
+    return renderTemplateLayers(templateId, size);
+  }
+}

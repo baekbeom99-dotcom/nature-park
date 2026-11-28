@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   COLORING_TEMPLATES,
+  loadTemplateLayersAsync,
   renderTemplateLayers,
   type ColoringTemplateMeta,
 } from '../gallery/templates';
@@ -94,12 +95,26 @@ export function ColoringStudio({ onBack, onSubmit }: ColoringStudioProps) {
     setCanRedo(engine.canRedo());
   }, []);
 
-  // 도안 전환 시 엔진 초기화
+  // 도안 전환 시 엔진 초기화 (실제 생물 기반 고화질 도안 비동기 업그레이드 포함)
   useEffect(() => {
+    let cancelled = false;
     const layers = renderTemplateLayers(selectedTemplateId, CANVAS_SIZE);
     const engine = new ColoringEngine(layers);
     engineRef.current = engine;
     syncRender();
+
+    void loadTemplateLayersAsync(selectedTemplateId, CANVAS_SIZE).then((hdLayers) => {
+      if (cancelled) return;
+      // Only replace if user hasn't started painting yet
+      if (!engineRef.current?.canUndo()) {
+        engineRef.current = new ColoringEngine(hdLayers);
+        syncRender();
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
   }, [selectedTemplateId, syncRender]);
 
   const handleSelectTemplate = (tpl: ColoringTemplateMeta) => {
