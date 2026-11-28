@@ -289,7 +289,14 @@
   }
 }
 
-/* Prevent header Back / CTA button text wrapping */
+/* Prevent all button text wrapping in PaperScanPanel */
+.np-pscan button {
+  white-space: nowrap;
+  word-break: keep-all;
+  flex-shrink: 0;
+  font-size: 14px;
+  min-height: 40px;
+}
 .np-pscan-header > button {
   white-space: nowrap;
   flex-shrink: 0;

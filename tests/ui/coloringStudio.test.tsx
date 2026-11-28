@@ -64,6 +64,8 @@ describe('ColoringStudio', () => {
 
     const tabs = screen.getAllByRole('tab');
     expect(tabs).toHaveLength(16);
+
+    fireEvent.click(screen.getByRole('button', { name: '이름 및 말풍선 입력' }));
     expect(screen.getByLabelText('생물 이름')).toHaveValue('내 블루탱');
 
     fireEvent.click(screen.getByRole('tab', { name: /바다거북/ }));
@@ -101,7 +103,8 @@ describe('ColoringStudio', () => {
     fireEvent.click(eraserBtn);
     expect(eraserBtn).toHaveAttribute('aria-pressed', 'true');
 
-    // 지우개 상태에서 팔레트 색상을 고르면 브러시로 자동 전환
+    // 지우개 상태에서 색상 팝업을 열고 팔레트 색상을 고르면 브러시로 자동 전환
+    fireEvent.click(screen.getByRole('button', { name: '색상 팔레트 열기' }));
     fireEvent.click(screen.getByRole('button', { name: '해바라기 노랑' }));
     expect(brushBtn).toHaveAttribute('aria-pressed', 'true');
 
@@ -141,6 +144,7 @@ describe('ColoringStudio', () => {
 
     fireEvent.click(screen.getByRole('tab', { name: /아기 고래/ }));
 
+    fireEvent.click(screen.getByRole('button', { name: '이름 및 말풍선 입력' }));
     const studentInput = screen.getByLabelText('내 이름');
     fireEvent.change(studentInput, { target: { value: '김하늘별바다산호초고래친구들' } });
     expect(studentInput).toHaveValue('김하늘별바다산호초고래친'); // 12자 제한

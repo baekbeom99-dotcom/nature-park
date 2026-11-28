@@ -360,7 +360,9 @@ export default function App() {
         getCanvas={getCanvas}
         onSubmitDrawing={handleSubmitDrawing}
         currentBiome={currentBiome}
-        onSelectBiome={setCurrentBiome}
+        onSelectBiome={(id) => {
+          if (id === 'ocean') setCurrentBiome(id);
+        }}
         classroomRoomId={classroomRoomId}
         classroomRole={classroomRole}
         classroomPeers={classroomPeers}

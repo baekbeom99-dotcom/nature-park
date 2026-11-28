@@ -12,21 +12,29 @@
 }
 
 .np-p4-pill-bar button {
-  min-width: 48px;
-  min-height: 44px;
-  font-size: 15px;
+  min-width: 44px;
+  min-height: 38px;
+  font-size: 13.5px;
   font-weight: 700;
+  white-space: nowrap;
+  word-break: keep-all;
+  flex-shrink: 0;
   border: 0;
-  border-radius: 22px;
-  padding: 0 14px;
+  border-radius: 19px;
+  padding: 0 12px;
   cursor: pointer;
   color: #e2e8f0;
   background: transparent;
   transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.16s ease, color 0.16s ease;
 }
 
-.np-p4-pill-bar button:hover {
+.np-p4-pill-bar button:hover:not(:disabled) {
   background: rgba(255, 255, 255, 0.12);
+}
+
+.np-p4-pill-bar button:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
 }
 
 .np-p4-pill-bar button[aria-pressed='true'],
@@ -51,12 +59,15 @@
 }
 
 .np-p4-ecobar-btn {
-  min-height: 44px;
-  font-size: 15px;
+  min-height: 38px;
+  font-size: 13.5px;
   font-weight: 700;
+  white-space: nowrap;
+  word-break: keep-all;
+  flex-shrink: 0;
   border: 0;
-  border-radius: 22px;
-  padding: 0 16px;
+  border-radius: 19px;
+  padding: 0 14px;
   cursor: pointer;
   color: #fff;
   background: rgba(255, 255, 255, 0.14);

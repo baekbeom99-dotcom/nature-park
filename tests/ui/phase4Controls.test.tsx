@@ -11,7 +11,7 @@ afterEach(() => {
 });
 
 describe('Phase4Controls', () => {
-  it('BiomeSwitcher: 바다/초원/사막 필 바 표시 및 바이옴 선택 콜백을 호출한다', () => {
+  it('BiomeSwitcher: 바다 활성, 초원/사막 비활성 상태로 표시된다', () => {
     const onSelectBiome = vi.fn();
     render(<BiomeSwitcher currentBiome="ocean" onSelectBiome={onSelectBiome} />);
 
@@ -20,14 +20,16 @@ describe('Phase4Controls', () => {
     const desertBtn = screen.getByRole('button', { name: /사막/ });
 
     expect(oceanBtn).toHaveAttribute('aria-pressed', 'true');
-    expect(grassBtn).toHaveAttribute('aria-pressed', 'false');
-    expect(desertBtn).toHaveAttribute('aria-pressed', 'false');
+    expect(oceanBtn).not.toBeDisabled();
+    expect(grassBtn).toBeDisabled();
+    expect(desertBtn).toBeDisabled();
 
     fireEvent.click(grassBtn);
-    expect(onSelectBiome).toHaveBeenCalledWith('grassland');
-
     fireEvent.click(desertBtn);
-    expect(onSelectBiome).toHaveBeenCalledWith('desert');
+    expect(onSelectBiome).not.toHaveBeenCalled();
+
+    fireEvent.click(oceanBtn);
+    expect(onSelectBiome).toHaveBeenCalledWith('ocean');
   });
 
   it('EcosystemBar: 먹이사슬 OFF/ON 토글 및 ON일 때 영양 단계 배지와 학생작품 보호 배지를 표시한다', () => {

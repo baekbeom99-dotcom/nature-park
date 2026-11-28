@@ -88,6 +88,7 @@ export function ColoringStudio({ biomeId, onBack, onSubmit }: ColoringStudioProp
   const [canUndo, setCanUndo] = useState<boolean>(false);
   const [canRedo, setCanRedo] = useState<boolean>(false);
   const [submitting, setSubmitting] = useState<boolean>(false);
+  const [activePopover, setActivePopover] = useState<'none' | 'color' | 'info'>('none');
 
   // 환경(바이옴) 변경 시 해당 환경의 첫 번째 도안으로 자동 전환
   useEffect(() => {
@@ -266,7 +267,7 @@ export function ColoringStudio({ biomeId, onBack, onSubmit }: ColoringStudioProp
     <section className="np-studio" aria-label="디지털 컬러링 스튜디오" data-testid="coloring-studio">
       <header className="np-studio-header">
         <button type="button" onClick={onBack} aria-label={biomeLabels.back}>
-          ← {biomeLabels.back}
+          ← 돌아가기
         </button>
 
         <div className="np-studio-templates" role="tablist" aria-label="도안 선택">
@@ -295,70 +296,13 @@ export function ColoringStudio({ biomeId, onBack, onSubmit }: ColoringStudioProp
         </button>
       </header>
 
-      <div className="np-studio-body">
-        <aside className="np-studio-tools" aria-label="채색 도구">
-          <span className="np-studio-section-label">도구</span>
-          <button
-            type="button"
-            aria-pressed={tool === 'brush'}
-            onClick={() => setTool('brush')}
-          >
-            🖌️ 브러시
-          </button>
-          <button
-            type="button"
-            aria-pressed={tool === 'fill'}
-            onClick={() => setTool('fill')}
-          >
-            🪣 채우기
-          </button>
-          <button
-            type="button"
-            aria-pressed={tool === 'eraser'}
-            onClick={() => setTool('eraser')}
-          >
-            🧽 지우개
-          </button>
-
-          <span className="np-studio-section-label">크기</span>
-          <div className="np-studio-size-row" role="group" aria-label="브러시 크기">
-            {BRUSH_SIZES.map((b) => (
-              <button
-                key={b.key}
-                type="button"
-                aria-pressed={brushSize === b.key}
-                onClick={() => setBrushSize(b.key)}
-              >
-                {b.label}
-              </button>
-            ))}
-          </div>
-
-          <span className="np-studio-section-label">편집</span>
-          <div className="np-studio-history-row">
-            <button
-              type="button"
-              onClick={handleUndo}
-              disabled={!canUndo}
-              aria-label="되돌리기"
-            >
-              ↩️ 되돌리기
-            </button>
-            <button
-              type="button"
-              onClick={handleRedo}
-              disabled={!canRedo}
-              aria-label="다시하기"
-            >
-              ↪️ 다시하기
-            </button>
-          </div>
-          <button type="button" onClick={handleClear} aria-label="비우기">
-            🗑️ 비우기
-          </button>
-        </aside>
-
-        <div className="np-studio-stage">
+      <div className="np-studio-workspace">
+        <div
+          className="np-studio-stage"
+          onPointerDown={() => {
+            if (activePopover !== 'none') setActivePopover('none');
+          }}
+        >
           <div className="np-studio-canvas-frame">
             <canvas
               ref={canvasRef}
@@ -376,74 +320,210 @@ export function ColoringStudio({ biomeId, onBack, onSubmit }: ColoringStudioProp
           </div>
         </div>
 
-        <aside className="np-studio-panel" aria-label="색상 및 이름">
-          <span className="np-studio-section-label">색상 팔레트 (24색)</span>
-          <div className="np-studio-swatches" role="group" aria-label="색상 팔레트">
-            {STUDIO_PALETTE.map((sw) => (
+        {activePopover === 'color' && (
+          <div className="np-studio-popover np-studio-popover-color" role="dialog" aria-label="색상 팔레트 팝업">
+            <div className="np-studio-popover-head">
+              <span className="np-studio-section-label">색상 팔레트 (24색)</span>
               <button
-                key={sw.hex}
                 type="button"
-                className="np-studio-swatch"
-                style={{ backgroundColor: sw.hex }}
-                aria-label={sw.nameKo}
-                aria-pressed={color.toUpperCase() === sw.hex.toUpperCase()}
-                onClick={() => {
-                  setColor(sw.hex);
+                className="np-studio-popover-close"
+                aria-label="색상 팝업 닫기"
+                onClick={() => setActivePopover('none')}
+              >
+                ✕
+              </button>
+            </div>
+            <div className="np-studio-swatches" role="group" aria-label="색상 팔레트">
+              {STUDIO_PALETTE.map((sw) => (
+                <button
+                  key={sw.hex}
+                  type="button"
+                  className="np-studio-swatch"
+                  style={{ backgroundColor: sw.hex }}
+                  aria-label={sw.nameKo}
+                  aria-pressed={color.toUpperCase() === sw.hex.toUpperCase()}
+                  onClick={() => {
+                    setColor(sw.hex);
+                    if (tool === 'eraser') setTool('brush');
+                    setActivePopover('none');
+                  }}
+                />
+              ))}
+            </div>
+            <label className="np-studio-custom-color">
+              <span>직접 고르기</span>
+              <input
+                type="color"
+                aria-label="커스텀 색상"
+                value={color}
+                onChange={(e) => {
+                  setColor(e.target.value);
                   if (tool === 'eraser') setTool('brush');
                 }}
               />
+            </label>
+          </div>
+        )}
+
+        {activePopover === 'info' && (
+          <div className="np-studio-popover np-studio-popover-info" role="dialog" aria-label="이름 및 말풍선 설정">
+            <div className="np-studio-popover-head">
+              <span className="np-studio-section-label">🏷️ 이름 · 💬 말풍선</span>
+              <button
+                type="button"
+                className="np-studio-popover-close"
+                aria-label="정보 팝업 닫기"
+                onClick={() => setActivePopover('none')}
+              >
+                ✕
+              </button>
+            </div>
+            <label className="np-studio-field">
+              <span>내 이름</span>
+              <input
+                type="text"
+                aria-label="내 이름"
+                placeholder="예: 민준"
+                maxLength={12}
+                value={studentName}
+                onChange={(e) => setStudentName(e.target.value.slice(0, 12))}
+              />
+            </label>
+
+            <label className="np-studio-field">
+              <span>생물 이름</span>
+              <input
+                type="text"
+                aria-label="생물 이름"
+                placeholder={currentTemplate.defaultNickname || currentTemplate.nameKo}
+                maxLength={16}
+                value={nickname}
+                onChange={(e) => setNickname(e.target.value.slice(0, 16))}
+              />
+            </label>
+
+            <label className="np-studio-field">
+              <span>💬 말풍선 (선택)</span>
+              <input
+                type="text"
+                aria-label="말풍선"
+                placeholder="예: 안녕! 같이 놀자!"
+                maxLength={20}
+                value={speechBubble}
+                onChange={(e) => setSpeechBubble(e.target.value.slice(0, 20))}
+              />
+            </label>
+
+            <button
+              type="button"
+              className="np-studio-submit"
+              style={{ width: '100%' }}
+              onClick={() => setActivePopover('none')}
+            >
+              ✓ 완료
+            </button>
+          </div>
+        )}
+
+        <footer className="np-studio-dock" aria-label="채색 도구 모음">
+          <div className="np-studio-dock-group" role="group" aria-label="채색 도구">
+            <button
+              type="button"
+              aria-pressed={tool === 'brush'}
+              onClick={() => setTool('brush')}
+            >
+              🖌️ 브러시
+            </button>
+            <button
+              type="button"
+              aria-pressed={tool === 'fill'}
+              onClick={() => setTool('fill')}
+            >
+              🪣 채우기
+            </button>
+            <button
+              type="button"
+              aria-pressed={tool === 'eraser'}
+              onClick={() => setTool('eraser')}
+            >
+              🧽 지우개
+            </button>
+          </div>
+
+          <div className="np-studio-dock-divider" aria-hidden="true" />
+
+          <div className="np-studio-dock-group" role="group" aria-label="브러시 크기">
+            {BRUSH_SIZES.map((b) => (
+              <button
+                key={b.key}
+                type="button"
+                className="np-studio-size-btn"
+                aria-pressed={brushSize === b.key}
+                onClick={() => setBrushSize(b.key)}
+              >
+                {b.label}
+              </button>
             ))}
           </div>
 
-          <label className="np-studio-custom-color">
-            <span>직접 고르기</span>
-            <input
-              type="color"
-              aria-label="커스텀 색상"
-              value={color}
-              onChange={(e) => {
-                setColor(e.target.value);
-                if (tool === 'eraser') setTool('brush');
-              }}
-            />
-          </label>
+          <div className="np-studio-dock-divider" aria-hidden="true" />
 
-          <label className="np-studio-field">
-            <span>내 이름</span>
-            <input
-              type="text"
-              aria-label="내 이름"
-              placeholder="예: 민준"
-              maxLength={12}
-              value={studentName}
-              onChange={(e) => setStudentName(e.target.value.slice(0, 12))}
-            />
-          </label>
+          <div className="np-studio-dock-group" role="group" aria-label="색상 및 정보">
+            <button
+              type="button"
+              aria-expanded={activePopover === 'color'}
+              aria-pressed={activePopover === 'color'}
+              aria-label="색상 팔레트 열기"
+              onClick={() => setActivePopover((p) => (p === 'color' ? 'none' : 'color'))}
+            >
+              <span className="np-studio-color-dot" style={{ backgroundColor: color }} />
+              색상
+            </button>
+            <button
+              type="button"
+              aria-expanded={activePopover === 'info'}
+              aria-pressed={activePopover === 'info'}
+              aria-label="이름 및 말풍선 입력"
+              onClick={() => setActivePopover((p) => (p === 'info' ? 'none' : 'info'))}
+            >
+              💬 이름·말풍선{speechBubble.trim() ? ' ●' : ''}
+            </button>
+          </div>
 
-          <label className="np-studio-field">
-            <span>생물 이름</span>
-            <input
-              type="text"
-              aria-label="생물 이름"
-              placeholder={currentTemplate.defaultNickname || currentTemplate.nameKo}
-              maxLength={16}
-              value={nickname}
-              onChange={(e) => setNickname(e.target.value.slice(0, 16))}
-            />
-          </label>
+          <div className="np-studio-dock-divider" aria-hidden="true" />
 
-          <label className="np-studio-field">
-            <span>💬 말풍선 (선택)</span>
-            <input
-              type="text"
-              aria-label="말풍선"
-              placeholder="예: 안녕! 같이 놀자!"
-              maxLength={20}
-              value={speechBubble}
-              onChange={(e) => setSpeechBubble(e.target.value.slice(0, 20))}
-            />
-          </label>
-        </aside>
+          <div className="np-studio-dock-group" role="group" aria-label="편집">
+            <button
+              type="button"
+              className="np-studio-icon-btn"
+              onClick={handleUndo}
+              disabled={!canUndo}
+              aria-label="되돌리기"
+              title="되돌리기"
+            >
+              ↩️
+            </button>
+            <button
+              type="button"
+              className="np-studio-icon-btn"
+              onClick={handleRedo}
+              disabled={!canRedo}
+              aria-label="다시하기"
+              title="다시하기"
+            >
+              ↪️
+            </button>
+            <button
+              type="button"
+              className="np-studio-icon-btn"
+              onClick={handleClear}
+              aria-label="비우기"
+              title="비우기"
+            >
+              🗑️
+            </button>
+          </div>
+        </footer>
       </div>
     </section>
   );

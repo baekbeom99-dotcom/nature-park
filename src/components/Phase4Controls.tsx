@@ -3,10 +3,10 @@ import QRCode from 'qrcode';
 import type { BiomeId } from '../types/world';
 import './phase4.css';
 
-export const BIOME_OPTIONS: { id: BiomeId; label: string; emoji: string }[] = [
-  { id: 'ocean', label: '바다', emoji: '🌊' },
-  { id: 'grassland', label: '초원', emoji: '🌿' },
-  { id: 'desert', label: '사막', emoji: '🏜️' },
+export const BIOME_OPTIONS: { id: BiomeId; label: string; emoji: string; disabled?: boolean }[] = [
+  { id: 'ocean', label: '바다', emoji: '🌊', disabled: false },
+  { id: 'grassland', label: '초원', emoji: '🌿', disabled: true },
+  { id: 'desert', label: '사막', emoji: '🏜️', disabled: true },
 ];
 
 export interface BiomeSwitcherProps {
@@ -21,9 +21,13 @@ export function BiomeSwitcher({ currentBiome, onSelectBiome }: BiomeSwitcherProp
         <button
           key={b.id}
           type="button"
+          disabled={Boolean(b.disabled)}
+          title={b.disabled ? '준비 중' : undefined}
           aria-pressed={currentBiome === b.id}
           className={currentBiome === b.id ? 'active' : ''}
-          onClick={() => onSelectBiome(b.id)}
+          onClick={() => {
+            if (!b.disabled) onSelectBiome(b.id);
+          }}
         >
           {b.emoji} {b.label}
         </button>

@@ -12,13 +12,20 @@
 }
 
 .np-studio button {
-  min-width: 48px;
-  min-height: 48px;
-  font-size: 16px;
-  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 40px;
+  min-height: 40px;
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+  word-break: keep-all;
+  flex-shrink: 0;
   border: 1.5px solid rgba(255, 255, 255, 0.16);
-  border-radius: 18px;
-  padding: 0 14px;
+  border-radius: 16px;
+  padding: 0 13px;
   cursor: pointer;
   color: #fff;
   background: rgba(255, 255, 255, 0.1);
@@ -34,97 +41,88 @@
 }
 
 .np-studio button:disabled {
-  opacity: 0.42;
+  opacity: 0.38;
   cursor: not-allowed;
 }
 
 .np-studio button[aria-pressed='true'],
 .np-studio button[aria-selected='true'],
-.np-studio button.active {
+.np-studio button.active,
+.np-studio button[aria-pressed='true']:hover,
+.np-studio button[aria-selected='true']:hover,
+.np-studio button.active:hover {
   background: #fbbf24;
   color: #0f172a;
   border-color: #fde68a;
-  box-shadow: 0 4px 14px rgba(251, 191, 36, 0.38);
+  box-shadow: 0 4px 12px rgba(251, 191, 36, 0.38);
 }
 
+/* Slim single-row header */
 .np-studio-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 12px 16px;
-  background: rgba(5, 22, 38, 0.72);
+  gap: 10px;
+  padding: 8px 14px;
+  background: rgba(5, 22, 38, 0.78);
   border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  flex-shrink: 0;
 }
 
 .np-studio-templates {
   display: flex;
-  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  gap: 6px;
   overflow-x: auto;
-  padding: 2px 4px;
+  padding: 2px 2px;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+.np-studio-templates::-webkit-scrollbar {
+  display: none;
 }
 
 .np-studio-submit {
   background: linear-gradient(135deg, #22d3ee, #0284c7) !important;
   border-color: #7dd3fc !important;
+  color: #fff !important;
   font-weight: 800 !important;
-  padding: 0 20px !important;
-  box-shadow: 0 4px 16px rgba(14, 165, 233, 0.45);
+  padding: 0 16px !important;
+  box-shadow: 0 4px 14px rgba(14, 165, 233, 0.42);
 }
 
-.np-studio-body {
+/* Hero workspace: canvas dominates >55% of viewport */
+.np-studio-workspace {
+  position: relative;
   flex: 1;
-  display: grid;
-  grid-template-columns: 200px 1fr 290px;
-  gap: 16px;
-  padding: 16px;
   min-height: 0;
-}
-
-.np-studio-tools {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 20px;
-  padding: 12px;
-  overflow-y: auto;
-}
-
-.np-studio-section-label {
-  font-size: 13px;
-  font-weight: 700;
-  color: #bae6fd;
-  margin-top: 4px;
-}
-
-.np-studio-size-row,
-.np-studio-history-row {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 6px;
-}
-
-.np-studio-history-row {
-  grid-template-columns: repeat(2, 1fr);
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px calc(env(safe-area-inset-bottom, 0px) + 12px);
+  gap: 12px;
 }
 
 .np-studio-stage {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  min-width: 0;
-  min-height: 0;
 }
 
 .np-studio-canvas-frame {
   position: relative;
-  width: min(100%, 68vh);
+  height: min(100%, 66dvh, 88vw);
+  width: min(100%, 66dvh, 88vw);
   aspect-ratio: 1 / 1;
   background: #ffffff;
-  border-radius: 28px;
-  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.42), 0 0 0 6px rgba(255, 255, 255, 0.18);
+  border-radius: 26px;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45), 0 0 0 5px rgba(255, 255, 255, 0.18);
   overflow: hidden;
 }
 
@@ -136,49 +134,139 @@
   cursor: crosshair;
 }
 
-.np-studio-panel {
+/* Compact bottom floating toolbar */
+.np-studio-dock {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: nowrap;
+  gap: 8px;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  padding: 7px 12px;
+  background: rgba(6, 26, 46, 0.86);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 22px;
+  backdrop-filter: blur(10px);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+  flex-shrink: 0;
+}
+
+.np-studio-dock::-webkit-scrollbar {
+  display: none;
+}
+
+.np-studio-dock-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.np-studio-dock-divider {
+  width: 1px;
+  height: 24px;
+  background: rgba(255, 255, 255, 0.18);
+  flex-shrink: 0;
+}
+
+.np-studio-size-btn {
+  min-width: 36px !important;
+  padding: 0 10px !important;
+}
+
+.np-studio-icon-btn {
+  min-width: 40px !important;
+  padding: 0 10px !important;
+  font-size: 16px !important;
+}
+
+.np-studio-color-dot {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25);
+  flex-shrink: 0;
+}
+
+/* Floating popovers above bottom dock */
+.np-studio-popover {
+  position: absolute;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 74px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 30;
+  width: min(92vw, 360px);
+  background: rgba(8, 32, 54, 0.96);
+  border: 1.5px solid rgba(125, 211, 252, 0.32);
+  border-radius: 22px;
+  padding: 14px 16px;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(12px);
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 20px;
-  padding: 14px;
-  overflow-y: auto;
+  gap: 10px;
+}
+
+.np-studio-popover-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.np-studio-popover-close {
+  min-width: 34px !important;
+  min-height: 34px !important;
+  padding: 0 !important;
+  border-radius: 12px !important;
+  font-size: 14px !important;
+}
+
+.np-studio-section-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: #bae6fd;
 }
 
 .np-studio-swatches {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 8px;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 7px;
 }
 
 .np-studio-swatch {
-  min-width: 48px !important;
-  min-height: 48px !important;
+  min-width: 40px !important;
+  min-height: 40px !important;
   padding: 0 !important;
-  border-radius: 14px !important;
-  border: 2.5px solid rgba(255, 255, 255, 0.35) !important;
+  border-radius: 12px !important;
+  border: 2px solid rgba(255, 255, 255, 0.35) !important;
 }
 
 .np-studio-swatch[aria-pressed='true'] {
   transform: scale(1.08);
   border-color: #ffffff !important;
-  box-shadow: 0 0 0 3px #fbbf24, 0 4px 12px rgba(0, 0, 0, 0.35) !important;
+  box-shadow: 0 0 0 3px #fbbf24, 0 4px 10px rgba(0, 0, 0, 0.35) !important;
 }
 
 .np-studio-custom-color {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 10px;
-  font-size: 14px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #e2e8f0;
 }
 
 .np-studio-custom-color input[type='color'] {
-  width: 52px;
-  height: 48px;
+  width: 48px;
+  height: 36px;
   border: 0;
-  border-radius: 12px;
+  border-radius: 10px;
   background: transparent;
   cursor: pointer;
 }
@@ -186,19 +274,19 @@
 .np-studio-field {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  font-size: 14px;
+  gap: 4px;
+  font-size: 13px;
   font-weight: 600;
 }
 
 .np-studio-field input {
-  min-height: 48px;
-  border-radius: 14px;
+  min-height: 40px;
+  border-radius: 12px;
   border: 1.5px solid rgba(255, 255, 255, 0.25);
-  background: rgba(8, 28, 48, 0.75);
+  background: rgba(8, 28, 48, 0.85);
   color: #fff;
-  padding: 0 14px;
-  font-size: 16px;
+  padding: 0 12px;
+  font-size: 14px;
 }
 
 .np-studio-field input:focus {
@@ -207,100 +295,36 @@
   box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.3);
 }
 
-@media (max-width: 960px) {
-  .np-studio-body {
-    grid-template-columns: 1fr;
-    overflow-y: auto;
+/* Mobile & small tablet polish */
+@media (max-width: 720px) {
+  .np-studio button {
+    min-width: 36px;
+    min-height: 36px;
+    font-size: 12.5px;
+    padding: 0 10px;
+    border-radius: 13px;
   }
-}
-
-.np-studio-templates { -webkit-overflow-scrolling: touch; scrollbar-width: none; }
-.np-studio-templates::-webkit-scrollbar { display: none; }
-.np-studio-templates button { white-space: nowrap; flex-shrink: 0; }
-
-@media (max-width: 960px) {
   .np-studio-header {
-    flex-wrap: wrap;
-    padding: 10px 12px;
+    padding: 6px 10px;
+    gap: 6px;
+  }
+  .np-studio-workspace {
+    padding: 8px 10px calc(env(safe-area-inset-bottom, 0px) + 10px);
     gap: 8px;
   }
-  .np-studio-templates {
-    order: 3;
-    flex-basis: 100%;
-    padding: 2px 0;
-  }
-  .np-studio-body {
-    grid-template-columns: 1fr;
-    gap: 10px;
-    padding: 10px 12px calc(env(safe-area-inset-bottom, 0px) + 16px);
-    overflow-y: auto;
-    -webkit-overflow-scrolling: touch;
-  }
-  .np-studio-stage {
-    order: 1;
-  }
   .np-studio-canvas-frame {
-    width: min(100%, 54dvh);
+    height: min(100%, 60dvh, 92vw);
+    width: min(100%, 60dvh, 92vw);
     border-radius: 20px;
   }
-  .np-studio-tools {
-    order: 2;
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
+  .np-studio-dock {
+    justify-content: flex-start;
+    padding: 6px 8px;
     gap: 6px;
-    padding: 10px;
-    overflow: visible;
+    border-radius: 18px;
   }
-  .np-studio-section-label {
-    grid-column: 1 / -1;
-    margin-top: 2px;
+  .np-studio-popover {
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 64px);
+    padding: 12px 14px;
   }
-  .np-studio-size-row,
-  .np-studio-history-row {
-    grid-column: 1 / -1;
-  }
-  .np-studio-panel {
-    order: 3;
-    overflow: visible;
-    padding: 12px;
-  }
-  .np-studio-swatches {
-    grid-template-columns: repeat(6, 1fr);
-    gap: 6px;
-  }
-  .np-studio-swatch {
-    min-width: 40px !important;
-    min-height: 40px !important;
-  }
-}
-
-@media (max-width: 480px) {
-  .np-studio button {
-    min-width: 40px;
-    min-height: 42px;
-    font-size: 13px;
-    padding: 0 10px;
-    border-radius: 14px;
-  }
-  .np-studio-submit {
-    padding: 0 14px !important;
-  }
-}
-
-/* Gallery header & tool text wrap prevention */
-.np-studio-header > button {
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-.np-studio-templates {
-  flex: 1;
-  min-width: 0;
-}
-.np-studio-body {
-  grid-template-columns: 216px 1fr 296px;
-}
-.np-studio-tools button {
-  white-space: nowrap;
-  font-size: 14px;
-  padding: 0 10px;
 }

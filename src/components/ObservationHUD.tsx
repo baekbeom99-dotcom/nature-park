@@ -50,6 +50,7 @@ export function ObservationHUD({
   const populationTotal = useUiStore((s) => s.populationTotal);
   const undoToast = useUiStore((s) => s.undoToast);
   const [clearMenu, setClearMenu] = useState(false);
+  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [galleryTab, setGalleryTab] = useState<GallerySubTab>('digital');
   const [ecosystemEnabled, setEcosystemEnabled] = useState(false);
   const [trophicCounts, setTrophicCounts] = useState<{ producer: number; herbivore: number; carnivore: number } | undefined>(undefined);
@@ -116,6 +117,7 @@ export function ObservationHUD({
     useUiStore.getState().setMode(next);
     world.enqueue({ type: 'SET_TIME_SCALE', timeScale: next === 'gallery' ? 0 : 1 });
     setClearMenu(false);
+    setMoreMenuOpen(false);
   };
 
   const clear = (scope: 'presets-only' | 'all-to-archive') => {
@@ -171,40 +173,85 @@ export function ObservationHUD({
 
   return (
     <div className="np-hud">
-      <div className="np-hud-fade" data-testid="hud-root" style={{ opacity: hudVisible ? 1 : 0.15 }}>
+      <div className="np-hud-fade" data-testid="hud-root" style={{ opacity: hudVisible || moreMenuOpen ? 1 : 0.15 }}>
         <div className="np-top-left" role="group" aria-label="모드 전환">
           <button aria-pressed={mode === 'observation'} onClick={() => switchMode('observation')}>관찰</button>
           <button aria-pressed={mode === 'gallery'} onClick={() => switchMode('gallery')}>갤러리</button>
         </div>
 
-        {mode === 'observation' && onSelectBiome && (
-          <div className="np-top-center">
-            <BiomeSwitcher currentBiome={currentBiome} onSelectBiome={onSelectBiome} />
-            <EcosystemBar
-              enabled={ecosystemEnabled}
-              trophicCounts={trophicCounts}
-              onToggle={(next) => {
-                setEcosystemEnabled(next);
-                world.enqueue({ type: 'SET_ECOSYSTEM_ENABLED', enabled: next });
-              }}
-            />
-          </div>
-        )}
-
         <div className="np-top-right">
-          {onConnectClassroom && (
+          <span className={`np-badge${badgePop ? ' pop' : ''}`} aria-label="생물 수">🐟 {populationTotal}</span>
+          {mode === 'observation' && (
             <button
-              aria-label="교실 연동"
-              aria-pressed={Boolean(classroomRoomId)}
-              onClick={() => setSyncModalOpen(true)}
+              type="button"
+              aria-label="메뉴"
+              aria-expanded={moreMenuOpen}
+              aria-pressed={moreMenuOpen}
+              onClick={() => {
+                setMoreMenuOpen((v) => !v);
+                setClearMenu(false);
+              }}
             >
-              {classroomRoomId ? `📡 ${classroomRoomId}` : '📡 교실'}
+              ⚙️ 메뉴
             </button>
           )}
-          <span className={`np-badge${badgePop ? ' pop' : ''}`} aria-label="생물 수">🐟 {populationTotal}</span>
-          <button aria-label="스크린샷" onClick={screenshot}>📷</button>
-          <button aria-label="전체화면" onClick={fullscreen}>⛶</button>
         </div>
+
+        {mode === 'observation' && moreMenuOpen && (
+          <div className="np-more-menu" role="dialog" aria-label="관찰 설정 메뉴" data-testid="hud-more-menu">
+            {onSelectBiome && (
+              <div className="np-more-section">
+                <span className="np-more-label">환경 (초원·사막 준비중)</span>
+                <BiomeSwitcher currentBiome={currentBiome} onSelectBiome={onSelectBiome} />
+              </div>
+            )}
+            <div className="np-more-section">
+              <EcosystemBar
+                enabled={ecosystemEnabled}
+                trophicCounts={trophicCounts}
+                onToggle={(next) => {
+                  setEcosystemEnabled(next);
+                  world.enqueue({ type: 'SET_ECOSYSTEM_ENABLED', enabled: next });
+                }}
+              />
+            </div>
+            <div className="np-more-actions">
+              {onConnectClassroom && (
+                <button
+                  type="button"
+                  aria-label="교실 연동"
+                  aria-pressed={Boolean(classroomRoomId)}
+                  onClick={() => {
+                    setMoreMenuOpen(false);
+                    setSyncModalOpen(true);
+                  }}
+                >
+                  {classroomRoomId ? `📡 ${classroomRoomId}` : '📡 교실 연동'}
+                </button>
+              )}
+              <button
+                type="button"
+                aria-label="스크린샷"
+                onClick={() => {
+                  setMoreMenuOpen(false);
+                  screenshot();
+                }}
+              >
+                📷 촬영
+              </button>
+              <button
+                type="button"
+                aria-label="전체화면"
+                onClick={() => {
+                  setMoreMenuOpen(false);
+                  fullscreen();
+                }}
+              >
+                ⛶ 전체화면
+              </button>
+            </div>
+          </div>
+        )}
 
         {mode === 'observation' && (
           <>
@@ -215,7 +262,7 @@ export function ObservationHUD({
               <button aria-pressed={paletteOpen} onClick={() => useUiStore.getState().togglePalette()}>
                 🐠 생물 팔레트
               </button>
-              <button onClick={() => setClearMenu((v) => !v)}>🧹 화면 정리</button>
+              <button onClick={() => { setClearMenu((v) => !v); setMoreMenuOpen(false); }}>🧹 화면 정리</button>
             </div>
             {clearMenu && (
               <div className="np-clear-menu" role="menu">
