@@ -128,7 +128,7 @@ export class CreatureView {
   triggerTouchAction(): void {
     this.touchActionDuration =
       this.speciesId === 'pufferfish'
-        ? 2.2
+        ? 3.2
         : this.speciesId === 'octopus'
           ? 1.4
           : this.speciesId === 'sea-turtle'
@@ -155,11 +155,21 @@ export class CreatureView {
     let actionOffsetY = 0;
     let actionRot = 0;
 
+    // Periodic pufferfish inflation: quick inflate (0.45s) -> HOLD inflated (3.0s) -> smooth deflate (0.7s)
     if (this.speciesId === 'pufferfish') {
-      const cycle = (timeSec + c.animPhase * 1.7) % 9.2;
-      if (cycle < 2.6) {
-        const env = Math.sin((cycle / 2.6) * Math.PI);
-        const puff = 1 + 0.56 * Math.pow(env, 0.55);
+      const cycle = (timeSec + c.animPhase * 1.7) % 10.0;
+      let puffLevel = 0;
+      if (cycle < 0.45) {
+        const u = cycle / 0.45;
+        puffLevel = u * u * (3 - 2 * u); // smoothstep inflate
+      } else if (cycle < 3.45) {
+        puffLevel = 1 + Math.sin((cycle - 0.45) * 4.5) * 0.04; // hold puffed with gentle breathe
+      } else if (cycle < 4.15) {
+        const u = 1 - (cycle - 3.45) / 0.7;
+        puffLevel = u * u * (3 - 2 * u); // smoothstep deflate
+      }
+      if (puffLevel > 0) {
+        const puff = 1 + 0.62 * puffLevel;
         actionScaleX *= puff;
         actionScaleY *= puff;
       }
@@ -170,7 +180,19 @@ export class CreatureView {
       const env = Math.sin(touchProgress * Math.PI);
       switch (this.speciesId) {
         case 'pufferfish': {
-          const bigPuff = 1 + 0.72 * Math.pow(env, 0.45);
+          // Touch puff: quick inflate -> hold big for ~2.2s -> smooth deflate
+          const elapsed = this.touchActionDuration - this.touchActionTimer;
+          let tLevel = 0;
+          if (elapsed < 0.35) {
+            const u = elapsed / 0.35;
+            tLevel = u * u * (3 - 2 * u);
+          } else if (elapsed < 2.55) {
+            tLevel = 1 + Math.sin((elapsed - 0.35) * 5.2) * 0.04;
+          } else {
+            const u = Math.max(0, 1 - (elapsed - 2.55) / 0.65);
+            tLevel = u * u * (3 - 2 * u);
+          }
+          const bigPuff = 1 + 0.74 * tLevel;
           actionScaleX = Math.max(actionScaleX, bigPuff);
           actionScaleY = Math.max(actionScaleY, bigPuff);
           break;

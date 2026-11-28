@@ -291,23 +291,23 @@ export class OceanScene {
       rc.y = def.y;
       rc.zIndex = Math.round(def.y - 30);
 
-      // Dark shadow cave slit under the rock
-      const cave = new Graphics();
-      cave.ellipse(0, -10, def.hitHalfW * 0.72, 18).fill({ color: 0x26142e, alpha: 0.78 });
-      rc.addChild(cave);
-
       const sp = new Sprite(def.tex);
       sp.anchor.set(0.5, 0.92);
       rc.addChild(sp);
 
-      // Hidden peeking eyes glowing softly inside the shadow under the rock
+      // Dark shadow cave crevice right under the bottom edge of the rock
+      const cave = new Graphics();
+      cave.ellipse(0, 2, def.hitHalfW * 0.78, 16).fill({ color: 0x1e0f28, alpha: 0.88 });
+      rc.addChild(cave);
+
+      // Hidden peeking eyes nestled squarely INSIDE the dark shadow under the rock
       const eyes = new Graphics();
-      eyes.circle(-16, -12, 6.5).fill({ color: 0xfff8dc });
-      eyes.circle(16, -12, 6.5).fill({ color: 0xfff8dc });
-      eyes.circle(-14, -12, 3.4).fill({ color: 0x1a0d24 });
-      eyes.circle(18, -12, 3.4).fill({ color: 0x1a0d24 });
-      eyes.circle(-16, -14, 1.5).fill({ color: 0xffffff });
-      eyes.circle(16, -14, 1.5).fill({ color: 0xffffff });
+      eyes.circle(-14, 2, 5.5).fill({ color: 0xfff8dc });
+      eyes.circle(14, 2, 5.5).fill({ color: 0xfff8dc });
+      eyes.circle(-12.5, 2, 3.0).fill({ color: 0x14081d });
+      eyes.circle(15.5, 2, 3.0).fill({ color: 0x14081d });
+      eyes.circle(-14, 0.5, 1.3).fill({ color: 0xffffff });
+      eyes.circle(14, 0.5, 1.3).fill({ color: 0xffffff });
       eyes.alpha = 0.22;
       rc.addChild(eyes);
 
@@ -328,10 +328,10 @@ export class OceanScene {
       });
     }
 
-    // Interactive breathing anemones: 1 beside left rock + 1 inside right-side colony
+    // Interactive breathing anemones: 1 beside left rock + 1 inside grounded right-side colony
     const anemoneSpots: [number, number, number][] = [
       [755, 916, 0.72],
-      [1745, 745, 0.82],
+      [1745, 880, 0.78],
     ];
     for (let i = 0; i < anemoneSpots.length; i++) {
       const [ax, ay, sc] = anemoneSpots[i];
@@ -881,14 +881,14 @@ export class OceanScene {
     place(this.nearPropsLayer, 'coral-orange', 285, 565, 310, 0.94, false, { freq: 0.85, rotAmp: 0.026 });
     place(this.nearPropsLayer, 'tube-coral', 445, 650, 132, 0.92, false, { freq: 1.0, rotAmp: 0.02 });
 
-    // Lush Right-Side Anemone Colony (말미잘 군락지 — nestled between shifted right rock and right edge, Y: 720 -> 870)
-    place(this.nearPropsLayer, 'anemone-orange', 1835, 720, 152, 0.88, true, { freq: 1.65, rotAmp: 0.035, breatheAmp: 0.042, phase: 0.4 });
-    // (anemoneSpots[1] sits right here at [1745, 745] in Y-sorted order!)
-    place(this.nearPropsLayer, 'anemone-pink', 1655, 770, 150, 0.88, false, { freq: 1.55, rotAmp: 0.032, breatheAmp: 0.04, phase: 1.1 });
-    place(this.nearPropsLayer, 'anemone-orange', 1810, 795, 154, 0.88, false, { freq: 1.8, rotAmp: 0.038, breatheAmp: 0.045, phase: 2.2 });
-    place(this.nearPropsLayer, 'anemone-pink', 1875, 820, 146, 0.88, true, { freq: 1.7, rotAmp: 0.032, breatheAmp: 0.042, phase: 3.1 });
-    place(this.nearPropsLayer, 'anemone-orange', 1645, 845, 140, 0.88, true, { freq: 1.9, rotAmp: 0.035, breatheAmp: 0.04, phase: 0.8 });
-    place(this.nearPropsLayer, 'anemone-pink', 1755, 870, 146, 0.88, false, { freq: 1.6, rotAmp: 0.03, breatheAmp: 0.04, phase: 1.9 });
+    // Lush Right-Side Anemone Colony grounded on the sandy floor between shifted right rock and right edge (Y: 860 -> 980)
+    place(this.nearPropsLayer, 'anemone-orange', 1835, 860, 146, 0.88, true, { freq: 1.65, rotAmp: 0.035, breatheAmp: 0.042, phase: 0.4 });
+    // (anemoneSpots[1] sits right here at [1745, 880] in Y-sorted order!)
+    place(this.nearPropsLayer, 'anemone-pink', 1655, 900, 144, 0.88, false, { freq: 1.55, rotAmp: 0.032, breatheAmp: 0.04, phase: 1.1 });
+    place(this.nearPropsLayer, 'anemone-orange', 1805, 920, 148, 0.88, false, { freq: 1.8, rotAmp: 0.038, breatheAmp: 0.045, phase: 2.2 });
+    place(this.nearPropsLayer, 'anemone-pink', 1875, 940, 142, 0.88, true, { freq: 1.7, rotAmp: 0.032, breatheAmp: 0.042, phase: 3.1 });
+    place(this.nearPropsLayer, 'anemone-orange', 1640, 960, 138, 0.88, true, { freq: 1.9, rotAmp: 0.035, breatheAmp: 0.04, phase: 0.8 });
+    place(this.nearPropsLayer, 'anemone-pink', 1755, 980, 144, 0.88, false, { freq: 1.6, rotAmp: 0.03, breatheAmp: 0.04, phase: 1.9 });
 
     // Replace procedural flat kelp ropes with lush AI swaying kelp tufts
     if (map.has('kelp-tall')) {
