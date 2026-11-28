@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Nature Park — Parametric SVG 생물 일러스트 테스트 2종</title>
+    <title>Nature Park — 생물 일러스트 스타일 테스트 비교</title>
     <style>
       * { box-sizing: border-box; margin: 0; padding: 0; }
       body {
@@ -11,36 +11,42 @@
         background: linear-gradient(180deg, #0b395c 0%, #07223a 100%);
         color: #f8fafc;
         font-family: system-ui, 'Noto Sans KR', sans-serif;
-        padding: 28px 20px 48px;
+        padding: 20px 16px 48px;
       }
       .wrap { max-width: 1040px; margin: 0 auto; display: flex; flex-direction: column; gap: 22px; }
       header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
-      h1 { font-size: 24px; }
-      p.sub { color: #bae6fd; font-size: 14px; margin-top: 4px; }
-      .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px; }
+      h1 { font-size: 22px; }
+      h2 { font-size: 17px; }
+      p.sub { color: #bae6fd; font-size: 13px; line-height: 1.5; margin-top: 4px; }
+      .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 18px; }
       .card {
         background: rgba(255, 255, 255, 0.08);
         border: 1.5px solid rgba(255, 255, 255, 0.16);
         border-radius: 24px;
-        padding: 18px;
+        padding: 16px;
         display: flex;
         flex-direction: column;
-        gap: 14px;
+        gap: 12px;
+      }
+      .card.featured {
+        border-color: rgba(251, 191, 36, 0.65);
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
       }
       .stage {
         border-radius: 18px;
         padding: 20px;
         display: grid;
         place-items: center;
-        min-height: 250px;
+        min-height: 240px;
         background: linear-gradient(180deg, #6fd3f5 0%, #2b9ce0 65%, #1c7fc4 100%);
         box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.28);
       }
       .stage.light { background: #f8fafc; }
       .stage img {
         width: 100%;
-        max-width: 340px;
+        max-width: 300px;
         height: auto;
+        filter: drop-shadow(0 8px 14px rgba(10, 42, 72, 0.26));
         animation: bob 3.2s ease-in-out infinite;
       }
       @keyframes bob {
@@ -49,13 +55,23 @@
       }
       .meta { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
       .tag {
-        background: rgba(56, 189, 248, 0.2);
-        border: 1px solid rgba(125, 211, 252, 0.45);
-        color: #e0f2fe;
+        background: rgba(52, 211, 153, 0.22);
+        border: 1px solid rgba(110, 231, 183, 0.5);
+        color: #d1fae5;
         border-radius: 999px;
-        padding: 4px 12px;
-        font-size: 12px;
+        padding: 4px 10px;
+        font-size: 11px;
         font-weight: 700;
+        white-space: nowrap;
+      }
+      .notice {
+        background: rgba(251, 191, 36, 0.14);
+        border: 1px solid rgba(251, 191, 36, 0.45);
+        border-radius: 16px;
+        padding: 14px 16px;
+        font-size: 13px;
+        line-height: 1.55;
+        color: #fef3c7;
       }
       .controls { display: flex; gap: 8px; }
       button {
@@ -75,8 +91,8 @@
     <div class="wrap">
       <header>
         <div>
-          <h1>✨ Parametric SVG 생물 일러스트 테스트 시안 (2종)</h1>
-          <p class="sub">파라메트릭 베지어 곡선 + 다층 그라데이션 + 클립패스 하이라이트로 제작한 SVG 벡터 시안입니다.</p>
+          <h1>✨ 추천안 1 (`image-generator` + 투명 누끼 PNG) 테스트 시안</h1>
+          <p class="sub">AI 일러스트 생성 후 자동 투명 배경(누끼) 처리까지 마친 게임 스프라이트 시안입니다.</p>
         </div>
         <div class="controls">
           <button id="bg-ocean" class="active" onclick="setBg('ocean')">🌊 바다 배경</button>
@@ -85,27 +101,33 @@
       </header>
 
       <div class="grid">
-        <section class="card">
+        <section class="card featured">
           <div class="meta">
-            <h2>🐢 테스트 1: 파스텔 민트 별빛 바다거북</h2>
-            <span class="tag">360×240 SVG</span>
+            <h2>🐢 추천안 1 — 바다거북</h2>
+            <span class="tag">투명 PNG · 640×394</span>
           </div>
           <div class="stage" data-stage>
-            <img src="./assets/svg-test/sea-turtle.svg" alt="파스텔 민트 별빛 바다거북 SVG" />
+            <img src="./assets/art-test/opt1-sea-turtle.png" alt="추천안 1 바다거북 일러스트" />
           </div>
-          <p class="sub">Catmull-Rom 부드러운 등껍질 곡선, 클립패스 내부 별 문양·광택 하이라이트, 크림 테두리, 부드러운 드롭섀도우 적용.</p>
+          <p class="sub">파스텔 민트 + 별빛 등껍질 + 카와이 반짝이 눈 + 투명 배경 처리 완료.</p>
         </section>
 
-        <section class="card">
+        <section class="card featured">
           <div class="meta">
-            <h2>🐳 테스트 2: 파스텔 하늘 아기 고래</h2>
-            <span class="tag">360×240 SVG</span>
+            <h2>🐳 추천안 1 — 아기 고래</h2>
+            <span class="tag">투명 PNG · 640×516</span>
           </div>
           <div class="stage" data-stage>
-            <img src="./assets/svg-test/baby-whale.svg" alt="파스텔 하늘 아기 고래 SVG" />
+            <img src="./assets/art-test/opt1-baby-whale.png" alt="추천안 1 아기 고래 일러스트" />
           </div>
-          <p class="sub">둥근 곡선 몸체, 극좌표 물줄기·별 반짝임, 클립패스 주름 배, 캔디 광택 하이라이트, 카와이 눈·볼터치 적용.</p>
+          <p class="sub">파스텔 하늘색 + 주름 배 + 민트 물줄기 &amp; 노란 별 + 투명 배경 처리 완료.</p>
         </section>
+      </div>
+
+      <div class="notice">
+        <strong>ℹ️ 추천안 3 (Agent Sprite Forge / Gemini API) 테스트 결과:</strong><br />
+        현재 PC에 설정된 <code>GEMINI_API_KEY</code>가 무료 티어(<code>gemini-3.1-flash-image</code> 할당량 0)여서 외부 API 호출이 HTTP 429로 차단되었습니다.
+        별도 유료 API 키 없이도 <strong>추천안 1(내장 image-generator) + 투명 배경 자동 키잉 파이프라인</strong>만으로 위 수준의 고품질 스프라이트를 즉시 제작·적용할 수 있습니다!
       </div>
     </div>
 
