@@ -68,9 +68,11 @@ export class CreatureView {
 
     if (this.speciesId === 'octopus') {
       const ink = new Graphics();
-      ink.circle(-26, 8, 18).fill({ color: 0x3b1d5e, alpha: 0.75 });
-      ink.circle(-42, 16, 13).fill({ color: 0x2a1247, alpha: 0.65 });
-      ink.circle(-14, 18, 11).fill({ color: 0x4c247a, alpha: 0.65 });
+      ink.circle(-24, 10, 26).fill({ color: 0x090412, alpha: 0.96 });
+      ink.circle(-48, 18, 20).fill({ color: 0x120824, alpha: 0.94 });
+      ink.circle(-10, 22, 18).fill({ color: 0x0d051a, alpha: 0.94 });
+      ink.circle(-66, 26, 11).fill({ color: 0x180b2e, alpha: 0.88 });
+      ink.circle(-36, 30, 12).fill({ color: 0x090412, alpha: 0.92 });
       ink.visible = false;
       this.inkPuff = ink;
       this.container.addChildAt(ink, 0);
@@ -155,17 +157,17 @@ export class CreatureView {
     let actionOffsetY = 0;
     let actionRot = 0;
 
-    // Periodic pufferfish inflation: quick inflate (0.45s) -> HOLD inflated (3.0s) -> smooth deflate (0.7s)
+    // Periodic pufferfish inflation: 45s cycle -> inflate (0.6s) -> HOLD inflated (~14.4s, 15s total) -> deflate (1.0s)
     if (this.speciesId === 'pufferfish') {
-      const cycle = (timeSec + c.animPhase * 1.7) % 10.0;
+      const cycle = (timeSec + c.animPhase * 4.5) % 45.0;
       let puffLevel = 0;
-      if (cycle < 0.45) {
-        const u = cycle / 0.45;
+      if (cycle < 0.6) {
+        const u = cycle / 0.6;
         puffLevel = u * u * (3 - 2 * u); // smoothstep inflate
-      } else if (cycle < 3.45) {
-        puffLevel = 1 + Math.sin((cycle - 0.45) * 4.5) * 0.04; // hold puffed with gentle breathe
-      } else if (cycle < 4.15) {
-        const u = 1 - (cycle - 3.45) / 0.7;
+      } else if (cycle < 15.0) {
+        puffLevel = 1 + Math.sin((cycle - 0.6) * 3.8) * 0.035; // hold puffed for 15s with gentle breathe
+      } else if (cycle < 16.0) {
+        const u = 1 - (cycle - 15.0) / 1.0;
         puffLevel = u * u * (3 - 2 * u); // smoothstep deflate
       }
       if (puffLevel > 0) {
@@ -233,8 +235,10 @@ export class CreatureView {
     if (this.inkPuff) {
       if (this.touchActionTimer > 0) {
         this.inkPuff.visible = true;
-        this.inkPuff.scale.set(0.6 + touchProgress * 1.4);
-        this.inkPuff.alpha = Math.max(0, (1 - touchProgress) * 0.85);
+        this.inkPuff.scale.set(0.75 + touchProgress * 1.55);
+        // Stay rich dark ink through the first 60% of the puff, then fade smoothly
+        const fade = touchProgress < 0.6 ? 1 : Math.max(0, 1 - (touchProgress - 0.6) / 0.4);
+        this.inkPuff.alpha = fade * 0.98;
       } else {
         this.inkPuff.visible = false;
       }

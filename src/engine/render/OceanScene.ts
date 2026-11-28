@@ -291,23 +291,24 @@ export class OceanScene {
       rc.y = def.y;
       rc.zIndex = Math.round(def.y - 30);
 
+      // 1. Dark shadow cave matched to exact rock width, placed BEHIND the rock
+      const cave = new Graphics();
+      cave.ellipse(0, 10, def.hitHalfW * 0.98, 22).fill({ color: 0x160a20, alpha: 0.9 });
+      rc.addChild(cave);
+
+      // 2. Rock sprite placed IN FRONT of the shadow
       const sp = new Sprite(def.tex);
       sp.anchor.set(0.5, 0.92);
       rc.addChild(sp);
 
-      // Dark shadow cave crevice right under the bottom edge of the rock
-      const cave = new Graphics();
-      cave.ellipse(0, 2, def.hitHalfW * 0.78, 16).fill({ color: 0x1e0f28, alpha: 0.88 });
-      rc.addChild(cave);
-
-      // Hidden peeking eyes nestled squarely INSIDE the dark shadow under the rock
+      // 3. Hidden peeking eyes inside the exposed lower shadow below the rock edge (zero overlap with rock!)
       const eyes = new Graphics();
-      eyes.circle(-14, 2, 5.5).fill({ color: 0xfff8dc });
-      eyes.circle(14, 2, 5.5).fill({ color: 0xfff8dc });
-      eyes.circle(-12.5, 2, 3.0).fill({ color: 0x14081d });
-      eyes.circle(15.5, 2, 3.0).fill({ color: 0x14081d });
-      eyes.circle(-14, 0.5, 1.3).fill({ color: 0xffffff });
-      eyes.circle(14, 0.5, 1.3).fill({ color: 0xffffff });
+      eyes.circle(-14, 15, 5.2).fill({ color: 0xfff8dc });
+      eyes.circle(14, 15, 5.2).fill({ color: 0xfff8dc });
+      eyes.circle(-12.5, 15, 2.8).fill({ color: 0x14081d });
+      eyes.circle(15.5, 15, 2.8).fill({ color: 0x14081d });
+      eyes.circle(-14, 13.6, 1.3).fill({ color: 0xffffff });
+      eyes.circle(14, 13.6, 1.3).fill({ color: 0xffffff });
       eyes.alpha = 0.22;
       rc.addChild(eyes);
 
