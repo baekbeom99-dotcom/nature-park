@@ -63,7 +63,7 @@ describe('ColoringStudio', () => {
     render(<ColoringStudio onBack={vi.fn()} onSubmit={vi.fn()} />);
 
     const tabs = screen.getAllByRole('tab');
-    expect(tabs).toHaveLength(16);
+    expect(tabs).toHaveLength(15);
 
     fireEvent.click(screen.getByRole('button', { name: '이름 및 말풍선 입력' }));
     expect(screen.getByLabelText('생물 이름')).toHaveValue('내 블루탱');
@@ -75,7 +75,7 @@ describe('ColoringStudio', () => {
 
   it('biomeId 지정 시 해당 환경에 맞는 생물 도안만 표시한다', () => {
     const { rerender } = render(<ColoringStudio biomeId="ocean" onBack={vi.fn()} onSubmit={vi.fn()} />);
-    expect(screen.getAllByRole('tab')).toHaveLength(10);
+    expect(screen.getAllByRole('tab')).toHaveLength(9);
     expect(screen.queryByRole('tab', { name: /꽃사슴/ })).toBeNull();
 
     rerender(<ColoringStudio biomeId="grassland" onBack={vi.fn()} onSubmit={vi.fn()} />);
@@ -142,7 +142,7 @@ describe('ColoringStudio', () => {
     const onSubmit = vi.fn();
     render(<ColoringStudio onBack={onBack} onSubmit={onSubmit} />);
 
-    fireEvent.click(screen.getByRole('tab', { name: /아기 고래/ }));
+    fireEvent.click(screen.getByRole('tab', { name: /바다거북/ }));
 
     fireEvent.click(screen.getByRole('button', { name: '이름 및 말풍선 입력' }));
     const studentInput = screen.getByLabelText('내 이름');
@@ -150,8 +150,8 @@ describe('ColoringStudio', () => {
     expect(studentInput).toHaveValue('김하늘별바다산호초고래친'); // 12자 제한
 
     const nicknameInput = screen.getByLabelText('생물 이름');
-    fireEvent.change(nicknameInput, { target: { value: '푸른고래' } });
-    expect(nicknameInput).toHaveValue('푸른고래');
+    fireEvent.change(nicknameInput, { target: { value: '푸른거북' } });
+    expect(nicknameInput).toHaveValue('푸른거북');
 
     const speechInput = screen.getByLabelText('말풍선');
     fireEvent.change(speechInput, { target: { value: '안녕! 같이 놀자!' } });
@@ -164,9 +164,9 @@ describe('ColoringStudio', () => {
     });
 
     const submitted = onSubmit.mock.calls[0][0] as SubmittedDrawing;
-    expect(submitted.speciesId).toBe('baby-whale');
-    expect(submitted.templateId).toBe('tpl-baby-whale');
-    expect(submitted.nickname).toBe('푸른고래');
+    expect(submitted.speciesId).toBe('sea-turtle');
+    expect(submitted.templateId).toBe('tpl-sea-turtle');
+    expect(submitted.nickname).toBe('푸른거북');
     expect(submitted.studentName).toBe('김하늘별바다산호초고래친');
     expect(submitted.speechBubble).toBe('안녕! 같이 놀자!');
     expect(submitted.textureCanvas).toBeInstanceOf(HTMLCanvasElement);

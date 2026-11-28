@@ -18,13 +18,12 @@ function makeMockLayers(): TemplateLayers {
 }
 
 describe('ColoringEngine & Templates', () => {
-  it('defines all 16 kawaii coloring templates (ocean + grassland + desert)', () => {
+  it('defines all 15 kawaii coloring templates (ocean + grassland + desert)', () => {
     expect(COLORING_TEMPLATES.map((t) => t.id)).toEqual([
       'tpl-blue-tang',
       'tpl-butterfly-fish',
       'tpl-sea-turtle',
       'tpl-pufferfish',
-      'tpl-baby-whale',
       'tpl-crab',
       'tpl-clownfish',
       'tpl-jellyfish',

@@ -11,6 +11,8 @@ export interface OceanTextures {
   seabed: Texture;
   nearLeft: Texture;
   nearRight: Texture;
+  frontLeftRock?: Texture;
+  frontRightRock?: Texture;
   kelp: Texture[];
   anemone: Texture;
   bubble: Texture;
@@ -624,7 +626,7 @@ function buildSeabedTexture(): Texture {
 function buildNearLeftTexture(): Texture {
   const [c, ctx] = makeCanvas(SCENE_W, SCENE_H);
 
-  // Main left rocky terrace (corals, tube clusters & anemones rendered as AI props in OceanScene)
+  // Main left rocky terrace (front brown rock is rendered as an interactive rock in OceanScene)
   drawRockMound(
     ctx,
     [
@@ -642,73 +644,65 @@ function buildNearLeftTexture(): Texture {
     '#593B38',
   );
 
-  // Front brown rock
-  drawRockMound(
-    ctx,
-    [
-      [690, 945],
-      [720, 835],
-      [840, 815],
-      [965, 842],
-      [990, 950],
-    ],
-    '#916A63',
-    '#BA9288',
-    '#5E403B',
-  );
-
   return Texture.from(c);
 }
 
 function buildNearRightTexture(): Texture {
   const [c, ctx] = makeCanvas(SCENE_W, SCENE_H);
 
-  // Tall dark-brown rocky spire on the right side
+  // Tall dark-brown rocky spire on the far right cliff (lower-right rock is shifted left as interactive rock)
   drawRockMound(
     ctx,
     [
-      [1830, 925],
-      [1895, 575],
-      [1995, 350],
-      [2105, 345],
-      [2190, 460],
-      [2280, 520],
-      [2340, 935],
+      [1870, 925],
+      [1935, 575],
+      [2020, 355],
+      [2125, 350],
+      [2200, 465],
+      [2290, 525],
+      [2350, 935],
     ],
     '#6B4A50',
     '#8E676D',
     '#472E33',
   );
 
-  // Lower right flat rock
+  return Texture.from(c);
+}
+
+function buildFrontLeftRockTexture(): Texture {
+  const [c, ctx] = makeCanvas(340, 170);
   drawRockMound(
     ctx,
     [
-      [1640, 925],
-      [1675, 810],
-      [1835, 795],
-      [1960, 825],
-      [1985, 935],
+      [20, 152],
+      [50, 42],
+      [170, 22],
+      [295, 48],
+      [320, 156],
+    ],
+    '#916A63',
+    '#BA9288',
+    '#5E403B',
+  );
+  return Texture.from(c);
+}
+
+function buildFrontRightRockTexture(): Texture {
+  const [c, ctx] = makeCanvas(380, 170);
+  drawRockMound(
+    ctx,
+    [
+      [18, 150],
+      [54, 36],
+      [210, 22],
+      [336, 50],
+      [362, 158],
     ],
     '#8A665C',
     '#B18A7D',
     '#593E38',
   );
-
-  drawRockMound(
-    ctx,
-    [
-      [1910, 1020],
-      [1945, 895],
-      [2130, 885],
-      [2285, 915],
-      [2320, 1030],
-    ],
-    '#6E4B53',
-    '#946B74',
-    '#482E34',
-  );
-
   return Texture.from(c);
 }
 
@@ -842,6 +836,8 @@ export function createOceanTextures(): OceanTextures {
     seabed: buildSeabedTexture(),
     nearLeft: buildNearLeftTexture(),
     nearRight: buildNearRightTexture(),
+    frontLeftRock: buildFrontLeftRockTexture(),
+    frontRightRock: buildFrontRightRockTexture(),
     kelp: buildKelpVariants(),
     anemone: buildAnemoneTexture(),
     bubble: buildBubbleTexture(),

@@ -26,6 +26,8 @@ export class CreatureView {
   private readonly mesh: MeshPlane;
   private readonly selectionRing: Graphics;
   private readonly speechContainer: Container | null = null;
+  private readonly inkPuff: Graphics | null = null;
+  private readonly speciesId: string;
   private readonly cols: number;
   private readonly rows: number;
   private readonly baseWidth: number;
@@ -33,9 +35,12 @@ export class CreatureView {
   private readonly spineBuf: SpinePoint[] = [];
   private readonly isWalker: boolean;
   private lastLayerFar = false;
+  private touchActionTimer = 0;
+  private touchActionDuration = 1.0;
 
   constructor(creature: CreatureInstance, texture: Texture) {
     this.id = creature.record.id;
+    this.speciesId = creature.species.id;
     this.container = new Container();
 
     const rig = creature.species.meshRig;
@@ -60,6 +65,16 @@ export class CreatureView {
     this.selectionRing.stroke({ width: 3, color: 0xffffff, alpha: 0.9 });
     this.selectionRing.visible = false;
     this.container.addChild(this.selectionRing);
+
+    if (this.speciesId === 'octopus') {
+      const ink = new Graphics();
+      ink.circle(-26, 8, 18).fill({ color: 0x3b1d5e, alpha: 0.75 });
+      ink.circle(-42, 16, 13).fill({ color: 0x2a1247, alpha: 0.65 });
+      ink.circle(-14, 18, 11).fill({ color: 0x4c247a, alpha: 0.65 });
+      ink.visible = false;
+      this.inkPuff = ink;
+      this.container.addChildAt(ink, 0);
+    }
 
     const speechText = creature.record.speechBubble?.trim();
     if (speechText) {
@@ -109,16 +124,104 @@ export class CreatureView {
     this.lastLayerFar = far;
   }
 
-  update(c: CreatureInstance, alpha: number, timeSec: number, selected: boolean): void {
+  /** Triggers a species-specific playful touch reaction! */
+  triggerTouchAction(): void {
+    this.touchActionDuration =
+      this.speciesId === 'pufferfish'
+        ? 2.2
+        : this.speciesId === 'octopus'
+          ? 1.4
+          : this.speciesId === 'sea-turtle'
+            ? 1.15
+            : 0.95;
+    this.touchActionTimer = this.touchActionDuration;
+  }
+
+  update(c: CreatureInstance, alpha: number, timeSec: number, selected: boolean, dtSec = 1 / 60): void {
     const px = lerp(c.prevPos.x, c.pos.x, alpha);
     const py = lerp(c.prevPos.y, c.pos.y, alpha);
     const heading = lerpAngle(c.prevHeadingRad, c.headingRad, alpha);
     const dScale = depthScale(c.z) * (c.record.scale || 1);
 
-    this.container.position.set(px, py);
+    if (this.touchActionTimer > 0) {
+      this.touchActionTimer = Math.max(0, this.touchActionTimer - dtSec);
+    }
+    const touchProgress =
+      this.touchActionTimer > 0 ? 1 - this.touchActionTimer / this.touchActionDuration : 0;
+
+    // Periodic pufferfish inflation (every ~9.2s, puffs up big for 2.6s then smoothly deflates)
+    let actionScaleX = 1;
+    let actionScaleY = 1;
+    let actionOffsetY = 0;
+    let actionRot = 0;
+
+    if (this.speciesId === 'pufferfish') {
+      const cycle = (timeSec + c.animPhase * 1.7) % 9.2;
+      if (cycle < 2.6) {
+        const env = Math.sin((cycle / 2.6) * Math.PI);
+        const puff = 1 + 0.56 * Math.pow(env, 0.55);
+        actionScaleX *= puff;
+        actionScaleY *= puff;
+      }
+    }
+
+    // Species-specific playful touch reactions
+    if (this.touchActionTimer > 0) {
+      const env = Math.sin(touchProgress * Math.PI);
+      switch (this.speciesId) {
+        case 'pufferfish': {
+          const bigPuff = 1 + 0.72 * Math.pow(env, 0.45);
+          actionScaleX = Math.max(actionScaleX, bigPuff);
+          actionScaleY = Math.max(actionScaleY, bigPuff);
+          break;
+        }
+        case 'octopus':
+          actionOffsetY = -32 * env;
+          actionRot = Math.sin(touchProgress * Math.PI * 3) * 0.25 * env;
+          actionScaleX *= 1 + 0.14 * env;
+          actionScaleY *= 1 - 0.1 * env;
+          break;
+        case 'crab':
+          actionOffsetY = -30 * Math.abs(Math.sin(touchProgress * Math.PI * 2));
+          actionRot = Math.sin(touchProgress * Math.PI * 6) * 0.24 * env;
+          break;
+        case 'jellyfish':
+          actionOffsetY = -28 * env;
+          actionScaleX *= 1 - 0.18 * Math.sin(touchProgress * Math.PI * 3);
+          actionScaleY *= 1 + 0.24 * Math.sin(touchProgress * Math.PI * 3);
+          break;
+        case 'sea-turtle':
+          actionRot = touchProgress * Math.PI * 2;
+          actionScaleX *= 1 + 0.12 * env;
+          actionScaleY *= 1 + 0.12 * env;
+          break;
+        case 'seahorse':
+          actionOffsetY = -22 * Math.abs(Math.sin(touchProgress * Math.PI * 2));
+          actionRot = Math.sin(touchProgress * Math.PI * 4) * 0.32 * env;
+          break;
+        default:
+          // Fish: excited pop & joyful wiggle!
+          actionScaleX *= 1 + 0.22 * env;
+          actionScaleY *= 1 + 0.16 * env;
+          actionRot = Math.sin(touchProgress * Math.PI * 6) * 0.22 * env;
+          break;
+      }
+    }
+
+    if (this.inkPuff) {
+      if (this.touchActionTimer > 0) {
+        this.inkPuff.visible = true;
+        this.inkPuff.scale.set(0.6 + touchProgress * 1.4);
+        this.inkPuff.alpha = Math.max(0, (1 - touchProgress) * 0.85);
+      } else {
+        this.inkPuff.visible = false;
+      }
+    }
+
+    this.container.position.set(px, py + actionOffsetY);
     this.container.alpha = c.spawnAlpha;
 
-    // Eat pulse + depth scale
+    // Eat pulse + depth scale + puff/touch scale
     const eatPulse = c.eatAnimTimer > 0 ? 1 + 0.08 * Math.sin((c.eatAnimTimer / 0.3) * Math.PI) : 1;
 
     // Squash-turn X scale
@@ -126,15 +229,18 @@ export class CreatureView {
       c.flipProgress > 0
         ? computeSquashScaleX(c.flipProgress, c.facing, c.targetFacing)
         : c.facing;
-    this.container.scale.set(squashX * dScale * eatPulse, dScale * eatPulse);
+    this.container.scale.set(
+      squashX * dScale * eatPulse * actionScaleX,
+      dScale * eatPulse * actionScaleY,
+    );
 
     // Rotation: when facing left (-1), subtract PI so the fish doesn't flip upside down
     if (this.isWalker) {
-      this.container.rotation = heading;
+      this.container.rotation = heading + actionRot;
     } else {
       const visualFacing = squashX >= 0 ? 1 : -1;
       const localAngle = visualFacing === 1 ? heading : normalizeAngle(heading - Math.PI);
-      this.container.rotation = clamp(localAngle, -0.55, 0.55);
+      this.container.rotation = clamp(localAngle, -0.55, 0.55) + actionRot;
     }
 
     // Atmospheric tint (darken slightly at mid-squash for 2.5D illusion)

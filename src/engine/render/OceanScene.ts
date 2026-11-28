@@ -1,5 +1,6 @@
 import {
   Container,
+  Graphics,
   MeshRope,
   Particle,
   ParticleContainer,
@@ -75,6 +76,21 @@ interface SwayPropRig {
   breatheAmp: number;
 }
 
+interface InteractiveRockRig {
+  id: 'left' | 'right';
+  container: Container;
+  rockSprite: Sprite;
+  eyesGroup: Graphics;
+  baseX: number;
+  baseY: number;
+  hitHalfW: number;
+  hitHalfH: number;
+  tapCount: number;
+  shakeTimer: number;
+  eyePeekTimer: number;
+  nextSpawn: 'crab' | 'octopus';
+}
+
 interface BubbleSlot {
   particle: Particle;
   active: boolean;
@@ -114,6 +130,7 @@ export class OceanScene {
   private readonly kelpStrands: KelpStrand[] = [];
   private readonly anemones: AnemoneRig[] = [];
   private readonly swayingProps: SwayPropRig[] = [];
+  private readonly interactiveRocks: InteractiveRockRig[] = [];
   private readonly midPropsLayer: Container;
   private readonly seabedPropsLayer: Container;
   private readonly nearPropsLayer: Container;
@@ -254,10 +271,67 @@ export class OceanScene {
     this.nearPropsLayer.sortableChildren = true;
     nearReefLayer.addChild(this.nearPropsLayer);
 
-    // Interactive breathing anemones (added into nearPropsLayer so Y-sorting applies cleanly!)
+    // Interactive foreground rocks (tap to shake + peeking eyes under shadow; 3 taps spawns crab/octopus!)
+    const rockDefs: {
+      id: 'left' | 'right';
+      tex?: Texture;
+      x: number;
+      y: number;
+      hitHalfW: number;
+      hitHalfH: number;
+      firstSpawn: 'crab' | 'octopus';
+    }[] = [
+      { id: 'left', tex: textures.frontLeftRock, x: 595, y: 942, hitHalfW: 150, hitHalfH: 72, firstSpawn: 'crab' },
+      { id: 'right', tex: textures.frontRightRock, x: 1410, y: 928, hitHalfW: 168, hitHalfH: 74, firstSpawn: 'octopus' },
+    ];
+    for (const def of rockDefs) {
+      if (!def.tex) continue;
+      const rc = new Container();
+      rc.x = def.x;
+      rc.y = def.y;
+      rc.zIndex = Math.round(def.y - 30);
+
+      // Dark shadow cave slit under the rock
+      const cave = new Graphics();
+      cave.ellipse(0, -10, def.hitHalfW * 0.72, 18).fill({ color: 0x26142e, alpha: 0.78 });
+      rc.addChild(cave);
+
+      const sp = new Sprite(def.tex);
+      sp.anchor.set(0.5, 0.92);
+      rc.addChild(sp);
+
+      // Hidden peeking eyes glowing softly inside the shadow under the rock
+      const eyes = new Graphics();
+      eyes.circle(-16, -12, 6.5).fill({ color: 0xfff8dc });
+      eyes.circle(16, -12, 6.5).fill({ color: 0xfff8dc });
+      eyes.circle(-14, -12, 3.4).fill({ color: 0x1a0d24 });
+      eyes.circle(18, -12, 3.4).fill({ color: 0x1a0d24 });
+      eyes.circle(-16, -14, 1.5).fill({ color: 0xffffff });
+      eyes.circle(16, -14, 1.5).fill({ color: 0xffffff });
+      eyes.alpha = 0.22;
+      rc.addChild(eyes);
+
+      this.nearPropsLayer.addChild(rc);
+      this.interactiveRocks.push({
+        id: def.id,
+        container: rc,
+        rockSprite: sp,
+        eyesGroup: eyes,
+        baseX: def.x,
+        baseY: def.y,
+        hitHalfW: def.hitHalfW,
+        hitHalfH: def.hitHalfH,
+        tapCount: 0,
+        shakeTimer: 0,
+        eyePeekTimer: 0,
+        nextSpawn: def.firstSpawn,
+      });
+    }
+
+    // Interactive breathing anemones: 1 beside left rock + 1 inside right-side colony
     const anemoneSpots: [number, number, number][] = [
-      [615, 805, 0.78],
-      [1725, 725, 0.84],
+      [755, 916, 0.72],
+      [1745, 745, 0.82],
     ];
     for (let i = 0; i < anemoneSpots.length; i++) {
       const [ax, ay, sc] = anemoneSpots[i];
@@ -587,6 +661,34 @@ export class OceanScene {
       }
     }
 
+    // Interactive rocks: damped wobble + peeking eyes under shadow
+    for (let i = 0; i < this.interactiveRocks.length; i++) {
+      const rk = this.interactiveRocks[i];
+      if (rk.shakeTimer > 0) {
+        rk.shakeTimer = Math.max(0, rk.shakeTimer - clampedDt);
+        const decay = rk.shakeTimer / 0.55;
+        rk.rockSprite.rotation = Math.sin(rk.shakeTimer * 44) * 0.08 * decay;
+        rk.rockSprite.x = Math.sin(rk.shakeTimer * 52) * 7 * decay;
+        rk.rockSprite.y = -Math.abs(Math.sin(rk.shakeTimer * 26)) * 6 * decay;
+      } else {
+        rk.rockSprite.rotation = 0;
+        rk.rockSprite.x = 0;
+        rk.rockSprite.y = 0;
+      }
+
+      if (rk.eyePeekTimer > 0) {
+        rk.eyePeekTimer = Math.max(0, rk.eyePeekTimer - clampedDt);
+        const blink = Math.sin(timeSec * 5.2 + i) > -0.82 ? 1 : 0.15;
+        rk.eyesGroup.alpha = Math.min(1, rk.eyePeekTimer * 1.4) * 0.95;
+        rk.eyesGroup.scale.set(1.15, blink * 1.15);
+      } else {
+        // Subtle occasional ambient peek from the dark shadow under the rock
+        const ambientPulse = Math.max(0, Math.sin(timeSec * 0.85 + i * 2.7));
+        rk.eyesGroup.alpha = ambientPulse > 0.72 ? (ambientPulse - 0.72) * 2.1 : 0.08;
+        rk.eyesGroup.scale.set(1, 1);
+      }
+    }
+
     // L7 & L9: Kelp proximity spring impulses + vertex updates (throttled to 15Hz at quality 0)
     for (let i = 0; i < this.kelpStrands.length; i++) {
       const strand = this.kelpStrands[i];
@@ -746,29 +848,47 @@ export class OceanScene {
     }
 
     // L4 mid-ground: dreamy purple branching corals & right-of-arch seaweed
-    place(this.midPropsLayer, 'coral-purple', 1530, 795, 290, 0.94, false, { freq: 0.9, rotAmp: 0.028 });
-    place(this.midPropsLayer, 'coral-purple', 1625, 815, 220, 0.94, true, { freq: 1.05, rotAmp: 0.032, phase: 1.4 });
-    place(this.midPropsLayer, 'tube-coral', 1565, 825, 130, 0.92, false, { freq: 1.1, rotAmp: 0.02 });
-    place(this.midPropsLayer, 'kelp-tall', 1320, 865, 240, 0.95, false, { freq: 1.35, rotAmp: 0.055, breatheAmp: 0.02 });
+    place(this.midPropsLayer, 'coral-purple', 1420, 800, 275, 0.94, false, { freq: 0.9, rotAmp: 0.028 });
+    place(this.midPropsLayer, 'coral-purple', 1520, 818, 210, 0.94, true, { freq: 1.05, rotAmp: 0.032, phase: 1.4 });
+    place(this.midPropsLayer, 'tube-coral', 1470, 825, 125, 0.92, false, { freq: 1.1, rotAmp: 0.02 });
+    place(this.midPropsLayer, 'kelp-tall', 1235, 865, 225, 0.95, false, { freq: 1.35, rotAmp: 0.055, breatheAmp: 0.02 });
 
-    // L7b: cute kawaii starfish & seashells clearly ABOVE foreground rocks
-    place(this.seabedPropsLayer, 'starfish', 405, 955, 88, 0.65, false);
-    place(this.seabedPropsLayer, 'starfish', 1105, 938, 68, 0.65, true);
-    place(this.seabedPropsLayer, 'shell-spiral', 765, 965, 98, 0.72, false);
-    place(this.seabedPropsLayer, 'shell-clam', 1460, 995, 118, 0.75, false);
+    // L7b: Seabed starfish & shells flattened + angled so they rest flush on the sandy floor
+    const placeFloorProp = (key: string, x: number, y: number, targetH: number, rot: number, flipX = false) => {
+      const tex = map.get(key);
+      if (!tex || tex.height <= 0) return;
+      const sc = targetH / tex.height;
+      // Soft ground contact shadow
+      const shadow = new Graphics();
+      shadow.ellipse(x, y + 4, tex.width * sc * 0.44, targetH * 0.22).fill({ color: 0x58346e, alpha: 0.28 });
+      this.seabedPropsLayer.addChild(shadow);
 
-    // L7 near reef: left coral tree & tube coral (only 1 anemone remains on left at [615, 805])
+      const sp = new Sprite(tex);
+      sp.anchor.set(0.5, 0.68);
+      sp.x = x;
+      sp.y = y;
+      sp.rotation = rot;
+      // Perspective flatten on sand (scaleY * 0.66)
+      sp.scale.set(flipX ? -sc : sc, sc * 0.66);
+      this.seabedPropsLayer.addChild(sp);
+    };
+    placeFloorProp('starfish', 395, 968, 92, -0.18, false);
+    placeFloorProp('starfish', 1075, 946, 72, 0.22, true);
+    placeFloorProp('shell-spiral', 845, 978, 102, -0.1, false);
+    placeFloorProp('shell-clam', 1320, 1002, 118, 0.1, false);
+
+    // L7 near reef: left coral tree & tube coral (single left anemone sits beside rock at [755, 916])
     place(this.nearPropsLayer, 'coral-orange', 285, 565, 310, 0.94, false, { freq: 0.85, rotAmp: 0.026 });
     place(this.nearPropsLayer, 'tube-coral', 445, 650, 132, 0.92, false, { freq: 1.0, rotAmp: 0.02 });
 
-    // Lush Right-Side Anemone Colony (말미잘 군락지 — tightly clustered with gradual Y progression: 700 -> 850)
-    place(this.nearPropsLayer, 'anemone-orange', 1805, 700, 152, 0.88, true, { freq: 1.65, rotAmp: 0.035, breatheAmp: 0.042, phase: 0.4 });
-    // (anemoneSpots[1] sits right here at [1725, 725] in Y-sorted order!)
-    place(this.nearPropsLayer, 'anemone-pink', 1650, 750, 150, 0.88, false, { freq: 1.55, rotAmp: 0.032, breatheAmp: 0.04, phase: 1.1 });
-    place(this.nearPropsLayer, 'anemone-orange', 1785, 775, 156, 0.88, false, { freq: 1.8, rotAmp: 0.038, breatheAmp: 0.045, phase: 2.2 });
-    place(this.nearPropsLayer, 'anemone-pink', 1845, 800, 146, 0.88, true, { freq: 1.7, rotAmp: 0.032, breatheAmp: 0.042, phase: 3.1 });
-    place(this.nearPropsLayer, 'anemone-orange', 1625, 825, 138, 0.88, true, { freq: 1.9, rotAmp: 0.035, breatheAmp: 0.04, phase: 0.8 });
-    place(this.nearPropsLayer, 'anemone-pink', 1730, 850, 144, 0.88, false, { freq: 1.6, rotAmp: 0.03, breatheAmp: 0.04, phase: 1.9 });
+    // Lush Right-Side Anemone Colony (말미잘 군락지 — nestled between shifted right rock and right edge, Y: 720 -> 870)
+    place(this.nearPropsLayer, 'anemone-orange', 1835, 720, 152, 0.88, true, { freq: 1.65, rotAmp: 0.035, breatheAmp: 0.042, phase: 0.4 });
+    // (anemoneSpots[1] sits right here at [1745, 745] in Y-sorted order!)
+    place(this.nearPropsLayer, 'anemone-pink', 1655, 770, 150, 0.88, false, { freq: 1.55, rotAmp: 0.032, breatheAmp: 0.04, phase: 1.1 });
+    place(this.nearPropsLayer, 'anemone-orange', 1810, 795, 154, 0.88, false, { freq: 1.8, rotAmp: 0.038, breatheAmp: 0.045, phase: 2.2 });
+    place(this.nearPropsLayer, 'anemone-pink', 1875, 820, 146, 0.88, true, { freq: 1.7, rotAmp: 0.032, breatheAmp: 0.042, phase: 3.1 });
+    place(this.nearPropsLayer, 'anemone-orange', 1645, 845, 140, 0.88, true, { freq: 1.9, rotAmp: 0.035, breatheAmp: 0.04, phase: 0.8 });
+    place(this.nearPropsLayer, 'anemone-pink', 1755, 870, 146, 0.88, false, { freq: 1.6, rotAmp: 0.03, breatheAmp: 0.04, phase: 1.9 });
 
     // Replace procedural flat kelp ropes with lush AI swaying kelp tufts
     if (map.has('kelp-tall')) {
@@ -780,6 +900,51 @@ export class OceanScene {
       place(this.forePropsLayer, 'kelp-tall', 65, 1045, 265, 0.95, false, { freq: 1.3, rotAmp: 0.07, breatheAmp: 0.025, phase: 2.0 });
       place(this.forePropsLayer, 'kelp-tall', 1855, 1045, 255, 0.95, true, { freq: 1.35, rotAmp: 0.07, breatheAmp: 0.025, phase: 0.7 });
     }
+  }
+
+  /**
+   * Handles tapping an interactive foreground rock:
+   * - Wobbles the rock, reveals peeking eyes in the shadow, emits bubbles
+   * - On every 3rd tap, returns a crab or octopus spawn payload bursting from the rock!
+   */
+  tapRockAt(
+    worldX: number,
+    worldY: number,
+  ): { hit: boolean; spawn?: { speciesId: 'crab' | 'octopus'; x: number; y: number } } {
+    for (const rk of this.interactiveRocks) {
+      const dx = worldX - rk.baseX;
+      const dy = worldY - (rk.baseY - rk.hitHalfH * 0.85);
+      if (Math.abs(dx) <= rk.hitHalfW && Math.abs(dy) <= rk.hitHalfH) {
+        rk.tapCount += 1;
+        rk.shakeTimer = 0.55;
+        rk.eyePeekTimer = 3.5;
+        for (let b = 0; b < 7; b++) {
+          this.activateBubble(
+            rk.baseX + randRange(this.rng, -60, 60),
+            rk.baseY - randRange(this.rng, 10, 45),
+            randRange(this.rng, 70, 130),
+          );
+        }
+        if (rk.tapCount >= 3) {
+          rk.tapCount = 0;
+          const speciesId = rk.nextSpawn;
+          rk.nextSpawn = speciesId === 'crab' ? 'octopus' : 'crab';
+          for (let b = 0; b < 14; b++) {
+            this.activateBubble(
+              rk.baseX + randRange(this.rng, -75, 75),
+              rk.baseY - randRange(this.rng, 20, 80),
+              randRange(this.rng, 95, 165),
+            );
+          }
+          return {
+            hit: true,
+            spawn: { speciesId, x: rk.baseX, y: rk.baseY - 40 },
+          };
+        }
+        return { hit: true };
+      }
+    }
+    return { hit: false };
   }
 
   destroy(): void {

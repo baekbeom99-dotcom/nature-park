@@ -1,4 +1,4 @@
-import { Graphics, Texture, type Application, type Ticker } from 'pixi.js';
+import { Container, Graphics, Sprite, Texture, type Application, type Ticker } from 'pixi.js';
 import type { BiomePlugin, FoodPellet, Vec2, WorldEvent } from '../../types/world';
 import { createLandSpeciesTextures, createLandTextures } from '../../biomes/biomeArtwork';
 import { createOceanTextures, createSpeciesTextures } from '../../biomes/ocean/oceanArtwork';
@@ -16,7 +16,6 @@ const QUALITY_WINDOW_SEC = 2.0;
 
 const HIGH_RES_SPRITE_IDS = [
   'sea-turtle',
-  'baby-whale',
   'blue-tang',
   'butterfly-fish',
   'school-fish',
@@ -26,6 +25,7 @@ const HIGH_RES_SPRITE_IDS = [
   'pufferfish',
   'octopus',
   'seahorse',
+  'shark',
   'clover-bush',
   'deer',
 ] as const;
@@ -46,6 +46,9 @@ export class RenderSystem {
   private readonly views = new Map<string, CreatureView>();
   private readonly pelletViews = new Map<string, PelletSprite>();
   private readonly rippleRings: { g: Graphics; age: number; maxAge: number }[] = [];
+  private sharkContainer: Container | null = null;
+  private sharkSprite: Sprite | null = null;
+  private sharkCaughtSprite: Sprite | null = null;
 
   private selectedId: string | null = null;
   private bubbleCb: ((pos: { x: number; y: number } | null) => void) | null = null;
@@ -145,6 +148,22 @@ export class RenderSystem {
     if (!id) this.bubbleCb?.(null);
   }
 
+  /** Triggers a species-specific playful touch animation on the tapped creature. */
+  triggerCreatureTouchAction(creatureId: string): void {
+    this.views.get(creatureId)?.triggerTouchAction();
+  }
+
+  /** Handles tapping interactive ocean rocks (shake, peeking eyes, 3-tap crab/octopus spawn). */
+  tapRockAt(
+    worldX: number,
+    worldY: number,
+  ): { hit: boolean; spawn?: { speciesId: 'crab' | 'octopus'; x: number; y: number } } {
+    if (this.scene instanceof OceanScene) {
+      return this.scene.tapRockAt(worldX, worldY);
+    }
+    return { hit: false };
+  }
+
   /** Registers an uploaded student creature texture so RenderSystem uses it instead of species fallback. */
   registerCreatureTexture(creatureId: string, texture: Texture): void {
     this.dynamicTextures.set(creatureId, texture);
@@ -239,7 +258,7 @@ export class RenderSystem {
       }
 
       const isSelected = c.record.id === this.selectedId;
-      view.update(c, alpha, snap.timeSec, isSelected);
+      view.update(c, alpha, snap.timeSec, isSelected, dtSec);
       view.container.zIndex = Math.round(c.z * 1000);
 
       // Cull off-screen creatures
@@ -281,8 +300,9 @@ export class RenderSystem {
       this.scene.nearCreatureLayer.sortChildren();
     }
 
-    // 2. Sync food pellets
+    // 2. Sync food pellets & 90s Shark Event
     this.syncPellets(pellets, alpha);
+    this.syncShark(snap.shark, alpha, snap.timeSec);
 
     // 3. Update underwater scene (kelp, bubbles, light rays)
     this.scene.update(dtSec, snap.timeSec, creatures);
@@ -303,6 +323,69 @@ export class RenderSystem {
 
     // 5. Adaptive quality monitor
     this.updateAdaptiveQuality(dtSec);
+  }
+
+  private syncShark(
+    shark: ReturnType<SimulationWorld['getSnapshot']>['shark'],
+    alpha: number,
+    timeSec: number,
+  ): void {
+    if (!shark || !shark.active) {
+      if (this.sharkContainer) this.sharkContainer.visible = false;
+      return;
+    }
+
+    if (!this.sharkContainer) {
+      const container = new Container();
+      const caughtSp = new Sprite();
+      caughtSp.anchor.set(0.5, 0.5);
+      caughtSp.position.set(112, 22);
+      caughtSp.visible = false;
+
+      const sharkTex = loadedHighResCache.get('shark') ?? this.speciesTextures['shark'];
+      const sharkSp = new Sprite(sharkTex);
+      sharkSp.anchor.set(0.5, 0.5);
+
+      container.addChild(caughtSp, sharkSp);
+      this.scene.overlayLayer.addChild(container);
+      this.sharkContainer = container;
+      this.sharkSprite = sharkSp;
+      this.sharkCaughtSprite = caughtSp;
+    }
+
+    const sharkTex = loadedHighResCache.get('shark');
+    if (sharkTex && this.sharkSprite && this.sharkSprite.texture !== sharkTex) {
+      this.sharkSprite.texture = sharkTex;
+    }
+
+    const sx = lerp(shark.prevX, shark.x, alpha);
+    const sy = lerp(shark.prevY, shark.y, alpha);
+    const targetW = 300;
+    const texW = this.sharkSprite?.texture?.width || 300;
+    const baseSc = targetW / Math.max(1, texW);
+    const chomp = shark.chompTimer > 0 ? 1 + 0.16 * Math.sin((shark.chompTimer / 0.65) * Math.PI) : 1;
+
+    this.sharkContainer.visible = true;
+    this.sharkContainer.position.set(sx, sy + Math.sin(timeSec * 5.2) * 8);
+    this.sharkContainer.scale.set(shark.facing * baseSc * chomp, baseSc * chomp);
+    const pitch = clamp(shark.vy / 420, -0.32, 0.32) * shark.facing;
+    this.sharkContainer.rotation = pitch + Math.sin(timeSec * 6.5) * 0.04;
+
+    if (this.sharkCaughtSprite) {
+      if (shark.caughtSpeciesId) {
+        const preyTex =
+          loadedHighResCache.get(shark.caughtSpeciesId) ?? this.speciesTextures[shark.caughtSpeciesId];
+        if (preyTex) {
+          this.sharkCaughtSprite.texture = preyTex;
+          const preySc = (88 / Math.max(1, preyTex.width)) / baseSc;
+          this.sharkCaughtSprite.scale.set(preySc, preySc);
+          this.sharkCaughtSprite.rotation = Math.sin(timeSec * 14) * 0.25;
+          this.sharkCaughtSprite.visible = true;
+        }
+      } else {
+        this.sharkCaughtSprite.visible = false;
+      }
+    }
   }
 
   private syncPellets(pellets: readonly FoodPellet[], alpha: number): void {

@@ -18,6 +18,7 @@ interface NatureParkDebugApi {
   dropFood: (normX?: number, normY?: number) => void;
   spawn: (speciesId: string) => void;
   stepTicks: (count: number) => void;
+  triggerShark: () => void;
 }
 
 declare global {
@@ -224,6 +225,9 @@ export default function App() {
         for (let i = 0; i < count; i++) {
           world.step(1 / 30);
         }
+      },
+      triggerShark: () => {
+        world.triggerShark();
       },
     };
     return () => {

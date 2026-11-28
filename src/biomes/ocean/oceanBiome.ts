@@ -17,15 +17,15 @@ const OCEAN_SHELTER_ZONES: readonly ShelterZone[] = [
   {
     id: 'shelter-anemone-left',
     tag: 'anemone',
-    x: 615,
-    y: 745,
-    radius: 110,
+    x: 755,
+    y: 865,
+    radius: 95,
   },
   {
     id: 'shelter-anemone-colony',
     tag: 'anemone',
-    x: 1725,
-    y: 760,
+    x: 1750,
+    y: 790,
     radius: 155,
   },
   {

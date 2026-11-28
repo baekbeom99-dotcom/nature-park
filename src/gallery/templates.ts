@@ -48,15 +48,6 @@ export const COLORING_TEMPLATES: ColoringTemplateMeta[] = [
     defaultNickname: '내 복어',
   },
   {
-    id: 'tpl-baby-whale',
-    biomeId: 'ocean',
-    nameKo: '아기 고래',
-    speciesId: 'baby-whale',
-    emoji: '🐳',
-    accentColor: '#60A5FA',
-    defaultNickname: '내 아기 고래',
-  },
-  {
     id: 'tpl-crab',
     biomeId: 'ocean',
     nameKo: '바다 꽃게',

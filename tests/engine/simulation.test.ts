@@ -221,4 +221,34 @@ describe('SimulationWorld', () => {
     const hit = world.getCreatureAt(first.pos.x, first.pos.y, 12);
     expect(hit).not.toBeNull();
   });
+
+  it('triggers a shark event every 90s that scares fish, catches 1 preset fish, and exits cleanly', () => {
+    const world = new SimulationWorld(createTestBiome(), createTestSpeciesMap(), 77);
+    world.spawnInitialLineup();
+    const initialCount = world.getSnapshot().creatures.length;
+
+    // Step 89s: shark still inactive
+    for (let i = 0; i < 89 * 30; i++) world.step(1 / 30);
+    expect(world.getSnapshot().shark.active).toBe(false);
+
+    // Step 2 more seconds (past 90s): shark activates!
+    for (let i = 0; i < 2 * 30; i++) world.step(1 / 30);
+    expect(world.getSnapshot().shark.active).toBe(true);
+
+    // Run until shark catches a fish and exits off-screen (within 20s)
+    let sawCaught = false;
+    let sawFleeing = false;
+    for (let i = 0; i < 20 * 30; i++) {
+      world.step(1 / 30);
+      const snap = world.getSnapshot();
+      if (snap.creatures.some((c) => c.state === 'fleeing')) sawFleeing = true;
+      if (snap.shark.caughtSpeciesId) sawCaught = true;
+      if (!snap.shark.active) break;
+    }
+
+    expect(sawFleeing).toBe(true);
+    expect(sawCaught).toBe(true);
+    expect(world.getSnapshot().shark.active).toBe(false);
+    expect(world.getSnapshot().creatures.length).toBe(initialCount - 1);
+  });
 });

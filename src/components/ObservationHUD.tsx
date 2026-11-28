@@ -5,7 +5,7 @@ import type { WorldPort } from './worldPort';
 import { CreaturePalette } from './CreaturePalette';
 import { ColoringStudio, type SubmittedDrawing } from './ColoringStudio';
 import { PaperScanPanel } from './PaperScanPanel';
-import { BiomeSwitcher, EcosystemBar, ClassroomSyncModal } from './Phase4Controls';
+import { BiomeSwitcher, ClassroomSyncModal } from './Phase4Controls';
 import './hud.css';
 
 export const HUD_IDLE_MS = 5000;
@@ -52,8 +52,6 @@ export function ObservationHUD({
   const [clearMenu, setClearMenu] = useState(false);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [galleryTab, setGalleryTab] = useState<GallerySubTab>('digital');
-  const [ecosystemEnabled, setEcosystemEnabled] = useState(false);
-  const [trophicCounts, setTrophicCounts] = useState<{ producer: number; herbivore: number; carnivore: number } | undefined>(undefined);
   const [syncModalOpen, setSyncModalOpen] = useState(false);
   const [badgePop, setBadgePop] = useState(false);
   const prevPopRef = useRef(populationTotal);
@@ -98,8 +96,6 @@ export function ObservationHUD({
     return world.onEvent((e) => {
       if (e.type === 'POPULATION_CHANGED') {
         useUiStore.getState().setPopulation(e.totalCount, e.bySpecies);
-        if (typeof e.ecosystemEnabled === 'boolean') setEcosystemEnabled(e.ecosystemEnabled);
-        if (e.trophicCounts) setTrophicCounts(e.trophicCounts);
       }
     });
   }, [world]);
@@ -205,16 +201,6 @@ export function ObservationHUD({
                 <BiomeSwitcher currentBiome={currentBiome} onSelectBiome={onSelectBiome} />
               </div>
             )}
-            <div className="np-more-section">
-              <EcosystemBar
-                enabled={ecosystemEnabled}
-                trophicCounts={trophicCounts}
-                onToggle={(next) => {
-                  setEcosystemEnabled(next);
-                  world.enqueue({ type: 'SET_ECOSYSTEM_ENABLED', enabled: next });
-                }}
-              />
-            </div>
             <div className="np-more-actions">
               {onConnectClassroom && (
                 <button

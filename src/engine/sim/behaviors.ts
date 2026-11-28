@@ -253,6 +253,14 @@ function addForceRaw(fx: number, fy: number): void {
 
 const STEER_GAIN = 2.5;
 
+interface TunnelPlayState {
+  phase: 'enter' | 'behind' | 'exit';
+  exitDir: 1 | -1;
+  timer: number;
+}
+const tunnelStates = new WeakMap<CreatureInstance, TunnelPlayState>();
+const walkerTargetZ = new WeakMap<CreatureInstance, number>();
+
 /** steer toward desired velocity -> tmp, magnitude limited to maxAccel*weight */
 function steerToVelocity(c: CreatureInstance, dvx: number, dvy: number, weight: number): void {
   let fx = (dvx - c.vel.x) * STEER_GAIN;
@@ -648,6 +656,68 @@ export function updateSwimmer(c: CreatureInstance, ctx: BehaviorContext, dt: num
     }
   }
 
+  // Central rock arch tunnel playground (fish enter tunnel -> loop behind arch -> emerge other side!)
+  if (
+    biome.id === 'ocean' &&
+    c.state === 'wander' &&
+    (c.species.id === 'blue-tang' ||
+      c.species.id === 'butterfly-fish' ||
+      c.species.id === 'pufferfish' ||
+      c.species.id === 'octopus')
+  ) {
+    let ts = tunnelStates.get(c);
+    if (!ts) {
+      const dxA = c.pos.x - 960;
+      const dyA = c.pos.y - 760;
+      if (Math.abs(dxA) < 250 && dyA > -220 && dyA < 130 && rng() < dt * 0.14) {
+        ts = {
+          phase: 'enter',
+          exitDir: dxA <= 0 ? 1 : -1,
+          timer: 6.0,
+        };
+        tunnelStates.set(c, ts);
+      }
+    }
+    if (ts) {
+      ts.timer -= dt;
+      if (ts.timer <= 0) {
+        tunnelStates.delete(c);
+      } else if (ts.phase === 'enter') {
+        seek(c, 960, 770, loc.cruiseSpeed * 1.15, 1.35);
+        addForce(tmp.x, tmp.y);
+        if (Math.hypot(c.pos.x - 960, c.pos.y - 770) < 58) {
+          ts.phase = 'behind';
+          ts.timer = 4.5;
+        }
+      } else if (ts.phase === 'behind') {
+        // Duck behind the arch rock (farCreatureLayer) and curve out the opposite side!
+        c.z += (0.32 - c.z) * Math.min(1, dt * 4.5);
+        const destX = 960 + ts.exitDir * 240;
+        const destY = 670;
+        seek(c, destX, destY, loc.cruiseSpeed * 1.2, 1.45);
+        addForce(tmp.x, tmp.y);
+        if (Math.hypot(c.pos.x - destX, c.pos.y - destY) < 70) {
+          ts.phase = 'exit';
+          ts.timer = 2.0;
+        }
+      } else {
+        // Re-emerge into nearCreatureLayer on the far side!
+        c.z += (0.78 - c.z) * Math.min(1, dt * 3.5);
+        if (Math.abs(c.z - 0.78) < 0.05) {
+          tunnelStates.delete(c);
+        }
+      }
+    } else if (c.species.id === 'octopus') {
+      // Octopus smoothly strolls both behind and in front of rocks
+      let zt = walkerTargetZ.get(c);
+      if (zt === undefined || rng() < dt * 0.18) {
+        zt = rng() < 0.45 ? 0.36 : 0.85;
+        walkerTargetZ.set(c, zt);
+      }
+      c.z += (zt - c.z) * Math.min(1, dt * 1.2);
+    }
+  }
+
   // Curiosity: orbit a point at ~120px
   if (c.state === 'curious' && c.curiousTarget) {
     const dx = c.pos.x - c.curiousTarget.x;
@@ -829,6 +899,15 @@ export function updateWalker(c: CreatureInstance, ctx: BehaviorContext, dt: numb
   tickCommon(c, dt);
 
   const len = bodyLength(c);
+  // Bottom walkers (crabs) smoothly weave both behind (z < 0.5) and in front of (z >= 0.5) foreground rocks
+  if (biome.id === 'ocean') {
+    let zt = walkerTargetZ.get(c);
+    if (zt === undefined || (c.state === 'idle' && c.stateTimer <= dt * 2)) {
+      zt = rng() < 0.45 ? 0.38 : 0.86;
+      walkerTargetZ.set(c, zt);
+    }
+    c.z += (zt - c.z) * Math.min(1, dt * 1.4);
+  }
   if (c.state === 'fleeing' && c.stateTimer <= 0) {
     c.fleeOrigin = null;
     enterState(c, 'idle', randRange(rng, 1, 3));

@@ -102,13 +102,45 @@ export function PixiStage(props: PixiStageProps) {
         const p = toNorm(ev);
         const hit = world.getCreatureAt(p.x, p.y, HIT_PAD_PX);
         if (hit) {
+          render?.triggerCreatureTouchAction(hit.record.id);
           ui.selectCreature(hit.record.id);
           propsRef.current.onSelectCreature(hit);
         } else {
           ui.selectCreature(null);
           propsRef.current.onSelectCreature(null);
           propsRef.current.onBubblePosition(null);
-          world.enqueue({ type: 'TRIGGER_RIPPLE', normX: p.normX, normY: p.normY });
+          const rockTap = render?.tapRockAt(p.x, p.y);
+          if (rockTap?.hit) {
+            if (rockTap.spawn) {
+              const sp = world.speciesMap[rockTap.spawn.speciesId];
+              if (sp) {
+                world.enqueue({
+                  type: 'SPAWN_CREATURES',
+                  records: [
+                    {
+                      id: `rock-${sp.id}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                      schemaVersion: 1,
+                      speciesId: sp.id,
+                      biomeId: biome.id,
+                      nickname: sp.nameKo,
+                      source: 'preset',
+                      visibility: 'active',
+                      textureRef: { kind: 'builtin' },
+                      scale: 1,
+                      createdAt: Date.now(),
+                    },
+                  ],
+                  at: {
+                    normX: rockTap.spawn.x / biome.worldWidth,
+                    normY: rockTap.spawn.y / biome.worldHeight,
+                  },
+                  entry: 'bubble-pop',
+                });
+              }
+            }
+          } else {
+            world.enqueue({ type: 'TRIGGER_RIPPLE', normX: p.normX, normY: p.normY });
+          }
         }
       };
 

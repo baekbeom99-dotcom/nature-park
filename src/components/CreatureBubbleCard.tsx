@@ -5,7 +5,7 @@ import './hud.css';
 export interface CreatureBubbleCardProps {
   creature: CreatureInstance | null;
   onClose: () => void;
-  onFeed: (creature: CreatureInstance) => void;
+  onFeed?: (creature: CreatureInstance) => void;
 }
 
 /**
@@ -13,7 +13,7 @@ export interface CreatureBubbleCardProps {
  * 가운데 정렬/위쪽 오프셋은 내부 요소가 처리하므로 바깥 transform을 덮어써도 안전하다.
  */
 export const CreatureBubbleCard = forwardRef<HTMLDivElement, CreatureBubbleCardProps>(
-  function CreatureBubbleCard({ creature, onClose, onFeed }, ref) {
+  function CreatureBubbleCard({ creature, onClose }, ref) {
     if (!creature) return null;
     const { record, species } = creature;
     return (
@@ -26,7 +26,6 @@ export const CreatureBubbleCard = forwardRef<HTMLDivElement, CreatureBubbleCardP
           <small>{species.nameKo}</small>
           {record.studentName && <span>{record.studentName}가 그렸어요</span>}
           <span style={{ fontSize: 14 }}>{species.description}</span>
-          <button onClick={() => onFeed(creature)}>먹이 주기</button>
         </div>
       </div>
     );

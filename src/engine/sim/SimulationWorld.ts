@@ -59,12 +59,31 @@ interface ClearBackup {
   scope: 'presets-only' | 'all-to-archive';
 }
 
+export interface SharkState {
+  active: boolean;
+  x: number;
+  y: number;
+  prevX: number;
+  prevY: number;
+  vx: number;
+  vy: number;
+  facing: 1 | -1;
+  phase: 'chase' | 'carry-out';
+  targetCreatureId: string | null;
+  caughtSpeciesId: string | null;
+  chompTimer: number;
+  chaseElapsedSec: number;
+}
+
 export interface WorldSnapshot {
   creatures: CreatureInstance[];
   pellets: FoodPellet[];
+  shark: SharkState;
   tick: number;
   timeSec: number;
 }
+
+const SHARK_INTERVAL_SEC = 90;
 
 export class SimulationWorld {
   readonly biome: BiomePlugin;
@@ -94,6 +113,22 @@ export class SimulationWorld {
   private populationDirty = false;
   private ecosystemEnabled = false;
   private lastClearBackup: ClearBackup | null = null;
+  private sharkCooldownSec = SHARK_INTERVAL_SEC;
+  private readonly shark: SharkState = {
+    active: false,
+    x: -300,
+    y: 340,
+    prevX: -300,
+    prevY: 340,
+    vx: 0,
+    vy: 0,
+    facing: 1,
+    phase: 'chase',
+    targetCreatureId: null,
+    caughtSpeciesId: null,
+    chompTimer: 0,
+    chaseElapsedSec: 0,
+  };
 
   constructor(
     biome: BiomePlugin,
@@ -215,7 +250,12 @@ export class SimulationWorld {
       }
     }
 
-    // 4. Optional food-web ecosystem simulation
+    // 4. Periodic 90s Shark event in Ocean biome
+    if (this.biome.id === 'ocean') {
+      this.updateShark(dt);
+    }
+
+    // 5. Optional food-web ecosystem simulation
     if (this.ecosystemEnabled) {
       const ecoChanged = stepEcosystem({
         biome: this.biome,
@@ -233,10 +273,126 @@ export class SimulationWorld {
       }
     }
 
-    // 5. Emit throttled population updates.
+    // 6. Emit throttled population updates.
     if (this.populationDirty && this.tickCount % POPULATION_EVENT_INTERVAL_TICKS === 0) {
       this.emitPopulation();
       this.populationDirty = false;
+    }
+  }
+
+  /** Manually or periodically triggers a dramatic Shark appearance across the Ocean! */
+  triggerShark(): void {
+    if (this.biome.id !== 'ocean' || this.shark.active) return;
+    const W = this.biome.worldWidth;
+    const fromLeft = this.rng() < 0.5;
+    const startX = fromLeft ? -220 : W + 220;
+    const startY = randRange(this.rng, 250, 480);
+
+    // Pick 1 preset small/medium swimming fish (never student artwork!)
+    const preyPool = this.creatures.filter(
+      (c) =>
+        c.record.source === 'preset' &&
+        c.species.locomotion.mode !== 'bottom-walk' &&
+        c.species.id !== 'sea-turtle',
+    );
+    const target = preyPool.length > 0 ? preyPool[Math.floor(this.rng() * preyPool.length)] : null;
+
+    this.shark.active = true;
+    this.shark.x = startX;
+    this.shark.y = startY;
+    this.shark.prevX = startX;
+    this.shark.prevY = startY;
+    this.shark.facing = fromLeft ? 1 : -1;
+    this.shark.vx = this.shark.facing * 260;
+    this.shark.vy = 0;
+    this.shark.phase = target ? 'chase' : 'carry-out';
+    this.shark.targetCreatureId = target ? target.record.id : null;
+    this.shark.caughtSpeciesId = null;
+    this.shark.chompTimer = 0;
+    this.shark.chaseElapsedSec = 0;
+    this.sharkCooldownSec = SHARK_INTERVAL_SEC;
+  }
+
+  private updateShark(dt: number): void {
+    const s = this.shark;
+    if (!s.active) {
+      this.sharkCooldownSec -= dt;
+      if (this.sharkCooldownSec <= 0) {
+        this.triggerShark();
+      }
+      return;
+    }
+
+    s.prevX = s.x;
+    s.prevY = s.y;
+    if (s.chompTimer > 0) {
+      s.chompTimer = Math.max(0, s.chompTimer - dt);
+    }
+
+    // Scare nearby creatures so they panic and flee away from the shark!
+    const scareR = 520;
+    for (let i = 0; i < this.creatures.length; i++) {
+      const c = this.creatures[i];
+      const dx = c.pos.x - s.x;
+      const dy = c.pos.y - s.y;
+      if (dx * dx + dy * dy < scareR * scareR) {
+        c.state = 'fleeing';
+        c.stateTimer = Math.max(c.stateTimer, 1.8);
+        c.fleeOrigin = { x: s.x, y: s.y };
+        c.targetFoodId = null;
+      }
+    }
+
+    const W = this.biome.worldWidth;
+    if (s.phase === 'chase') {
+      s.chaseElapsedSec += dt;
+      const targetIdx = s.targetCreatureId
+        ? this.creatures.findIndex((c) => c.record.id === s.targetCreatureId)
+        : -1;
+      const target = targetIdx >= 0 ? this.creatures[targetIdx] : null;
+
+      if (!target || s.chaseElapsedSec > 8.0) {
+        s.phase = 'carry-out';
+        s.vx = s.facing * 310;
+        s.vy = -18;
+      } else {
+        const dx = target.pos.x - s.x;
+        const dy = target.pos.y - s.y;
+        const d = Math.hypot(dx, dy) || 1;
+        const speed = 305;
+        const desiredVx = (dx / d) * speed;
+        const desiredVy = (dy / d) * speed;
+        s.vx += (desiredVx - s.vx) * Math.min(1, dt * 4.5);
+        s.vy += (desiredVy - s.vy) * Math.min(1, dt * 4.5);
+        if (Math.abs(s.vx) > 20) s.facing = s.vx >= 0 ? 1 : -1;
+
+        if (d < 72) {
+          // Chomp! Catch the preset fish and carry it away off-screen!
+          s.caughtSpeciesId = target.species.id;
+          s.chompTimer = 0.65;
+          s.phase = 'carry-out';
+          this.creatures.splice(targetIdx, 1);
+          this.populationDirty = true;
+          // Swim swiftly out toward whichever edge is ahead
+          s.vx = s.facing * 320;
+          s.vy = -25;
+        }
+      }
+    } else {
+      // Carry-out: cruise swiftly off the screen edge
+      const exitDir = s.facing;
+      s.vx += (exitDir * 335 - s.vx) * Math.min(1, dt * 3);
+      s.vy += (-15 - s.vy) * Math.min(1, dt * 2);
+    }
+
+    s.x += s.vx * dt;
+    s.y = clamp(s.y + s.vy * dt, 150, this.biome.worldHeight - 200);
+
+    if (s.phase === 'carry-out' && (s.x < -340 || s.x > W + 340)) {
+      s.active = false;
+      s.targetCreatureId = null;
+      s.caughtSpeciesId = null;
+      this.sharkCooldownSec = SHARK_INTERVAL_SEC;
     }
   }
 
@@ -244,6 +400,7 @@ export class SimulationWorld {
     return {
       creatures: this.creatures,
       pellets: this.pellets,
+      shark: this.shark,
       tick: this.tickCount,
       timeSec: this.timeSec,
     };

@@ -3,7 +3,7 @@ import { createOceanBiome } from '../../src/biomes/ocean/oceanBiome';
 import { OCEAN_SPECIES, OCEAN_SPECIES_MAP } from '../../src/biomes/ocean/species';
 
 describe('OCEAN_SPECIES & OCEAN_SPECIES_MAP', () => {
-  it('defines all 11 ocean species with expected categories, locomotion modes, and spawn counts', () => {
+  it('defines all 10 ocean species with expected categories, locomotion modes, and spawn counts', () => {
     const ids = OCEAN_SPECIES.map((s) => s.id);
     expect(ids).toEqual([
       'blue-tang',
@@ -14,11 +14,10 @@ describe('OCEAN_SPECIES & OCEAN_SPECIES_MAP', () => {
       'clownfish',
       'jellyfish',
       'pufferfish',
-      'baby-whale',
       'octopus',
       'seahorse',
     ]);
-    expect(OCEAN_SPECIES).toHaveLength(11);
+    expect(OCEAN_SPECIES).toHaveLength(10);
 
     expect(OCEAN_SPECIES_MAP['blue-tang'].paletteCategory).toBe('fish');
     expect(OCEAN_SPECIES_MAP['blue-tang'].defaultSpawnCount).toBe(2);
@@ -57,13 +56,6 @@ describe('OCEAN_SPECIES & OCEAN_SPECIES_MAP', () => {
     expect(OCEAN_SPECIES_MAP['pufferfish'].sizePx).toBe(86);
     expect(OCEAN_SPECIES_MAP['pufferfish'].aspectRatio).toBe(1.15);
     expect(OCEAN_SPECIES_MAP['pufferfish'].accentColor).toBe('#FDE08D');
-
-    expect(OCEAN_SPECIES_MAP['baby-whale'].paletteCategory).toBe('large');
-    expect(OCEAN_SPECIES_MAP['baby-whale'].locomotion.mode).toBe('swim-free');
-    expect(OCEAN_SPECIES_MAP['baby-whale'].defaultSpawnCount).toBe(1);
-    expect(OCEAN_SPECIES_MAP['baby-whale'].sizePx).toBe(175);
-    expect(OCEAN_SPECIES_MAP['baby-whale'].aspectRatio).toBe(1.55);
-    expect(OCEAN_SPECIES_MAP['baby-whale'].accentColor).toBe('#93C5FD');
 
     expect(OCEAN_SPECIES_MAP['octopus'].paletteCategory).toBe('bottom');
     expect(OCEAN_SPECIES_MAP['octopus'].locomotion.mode).toBe('swim-free');
