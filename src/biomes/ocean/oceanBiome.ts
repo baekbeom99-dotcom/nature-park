@@ -22,11 +22,11 @@ const OCEAN_SHELTER_ZONES: readonly ShelterZone[] = [
     radius: 110,
   },
   {
-    id: 'shelter-anemone-right',
+    id: 'shelter-anemone-colony',
     tag: 'anemone',
-    x: 1710,
-    y: 655,
-    radius: 125,
+    x: 1715,
+    y: 725,
+    radius: 165,
   },
   {
     id: 'shelter-coral-left',

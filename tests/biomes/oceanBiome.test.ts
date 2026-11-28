@@ -40,7 +40,7 @@ describe('OCEAN_SPECIES & OCEAN_SPECIES_MAP', () => {
     expect(OCEAN_SPECIES_MAP['sea-turtle'].defaultSpawnCount).toBe(1);
 
     expect(OCEAN_SPECIES_MAP['clownfish'].paletteCategory).toBe('fish');
-    expect(OCEAN_SPECIES_MAP['clownfish'].defaultSpawnCount).toBe(2);
+    expect(OCEAN_SPECIES_MAP['clownfish'].defaultSpawnCount).toBe(3);
     expect(OCEAN_SPECIES_MAP['clownfish'].locomotion.territoryAnchorTag).toBe('anemone');
 
     expect(OCEAN_SPECIES_MAP['jellyfish'].paletteCategory).toBe('fish');

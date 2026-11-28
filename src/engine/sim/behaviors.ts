@@ -128,9 +128,24 @@ export function createCreatureInstance(
   let y: number;
   let vx = 0;
   const vy = 0;
+  let initialHome: Vec2 | null = null;
   if (at) {
     x = at.x + randRange(rng, -30, 30);
     y = at.y + randRange(rng, -20, 20);
+  } else if (loc.territoryAnchorTag) {
+    const zones = biome.terrain.getShelterZones().filter((z) => z.tag === loc.territoryAnchorTag);
+    if (zones.length > 0) {
+      // Prefer the largest colony (e.g. main right-side anemone colony) as primary habitat
+      zones.sort((a, b) => b.radius - a.radius);
+      const zone = zones[0];
+      initialHome = { x: zone.x, y: zone.y };
+      const r = zone.radius * 0.55;
+      x = zone.x + randRange(rng, -r, r);
+      y = zone.y + randRange(rng, -r * 0.7, r * 0.5);
+    } else {
+      x = randRange(rng, 200, W - 200);
+      y = H * randRange(rng, loc.preferredBandY[0], loc.preferredBandY[1]);
+    }
   } else if (entry === 'edge-swim-in') {
     const left = rng() < 0.5;
     x = left ? HARD_MARGIN_X + 4 : W - HARD_MARGIN_X - 4;
@@ -171,7 +186,7 @@ export function createCreatureInstance(
     curiosity: randRange(rng, pr.curiosity[0], pr.curiosity[1]),
     shyness: randRange(rng, pr.shyness[0], pr.shyness[1]),
     territoriality: randRange(rng, pr.territoriality[0], pr.territoriality[1]),
-    homePos: null,
+    homePos: initialHome,
     targetFoodId: null,
     wanderAngle: rng() * Math.PI * 2,
     fleeOrigin: null,
@@ -622,9 +637,12 @@ export function updateSwimmer(c: CreatureInstance, ctx: BehaviorContext, dt: num
     const dhx = c.homePos.x - c.pos.x;
     const dhy = c.homePos.y - c.pos.y;
     const dh = Math.hypot(dhx, dhy);
-    const homeR = 200;
-    if (dh > homeR * 0.6) {
-      const pull = clamp((dh - homeR * 0.6) / homeR, 0, 1) * c.territoriality;
+    const isAnemoneHome = loc.territoryAnchorTag === 'anemone';
+    const homeR = isAnemoneHome ? 145 : 200;
+    const innerR = isAnemoneHome ? 70 : homeR * 0.6;
+    if (dh > innerR) {
+      const strength = isAnemoneHome ? 1.45 : 1.0;
+      const pull = clamp((dh - innerR) / homeR, 0, 1.3) * c.territoriality * strength;
       seek(c, c.homePos.x, c.homePos.y, loc.cruiseSpeed, pull);
       addForce(tmp.x, tmp.y);
     }

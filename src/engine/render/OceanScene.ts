@@ -235,12 +235,11 @@ export class OceanScene {
     // L5: Far creature layer (schooling fish & distant swimmers behind the seabed/foreground rocks)
     this.root.addChild(this.farCreatureLayer);
 
-    // L6: Sandy lavender seabed with AI seashells & starfish
+    // L6: Sandy lavender seabed
     const seabedSprite = new Sprite(textures.seabed);
     seabedSprite.x = BG_X;
     seabedSprite.y = 0;
     this.root.addChild(seabedSprite);
-    this.root.addChild(this.seabedPropsLayer);
 
     // L7: Near reef (left/right foreground rock clusters + AI corals/anemones + swaying kelp)
     const nearReefLayer = new Container();
@@ -300,6 +299,9 @@ export class OceanScene {
       this.kelpStrands.push(strand);
     }
     this.root.addChild(nearReefLayer);
+
+    // L7b: Shells & starfish rendered ABOVE the foreground rocks (and below creatures)
+    this.root.addChild(this.seabedPropsLayer);
 
     // L8a: Food layer
     this.root.addChild(this.foodLayer);
@@ -746,19 +748,25 @@ export class OceanScene {
     place(this.midPropsLayer, 'tube-coral', 1565, 825, 130, 0.92, false, { freq: 1.1, rotAmp: 0.02 });
     place(this.midPropsLayer, 'kelp-tall', 1320, 865, 240, 0.95, false, { freq: 1.35, rotAmp: 0.055, breatheAmp: 0.02 });
 
-    // L6 seabed: cute kawaii starfish & seashells on open lavender sand
-    place(this.seabedPropsLayer, 'starfish', 415, 965, 86, 0.65, false);
-    place(this.seabedPropsLayer, 'starfish', 1105, 938, 66, 0.65, true);
-    place(this.seabedPropsLayer, 'shell-spiral', 790, 985, 96, 0.72, false);
+    // L7b: cute kawaii starfish & seashells clearly ABOVE foreground rocks
+    place(this.seabedPropsLayer, 'starfish', 405, 955, 88, 0.65, false);
+    place(this.seabedPropsLayer, 'starfish', 1105, 938, 68, 0.65, true);
+    place(this.seabedPropsLayer, 'shell-spiral', 765, 965, 98, 0.72, false);
     place(this.seabedPropsLayer, 'shell-clam', 1460, 995, 118, 0.75, false);
 
-    // L7 near reef: left coral tree, tube coral, pink anemones & right cliff anemones
+    // L7 near reef: left coral tree, tube coral, accent anemones & lush right-side ANEMONE COLONY (말미잘 군락지)
     place(this.nearPropsLayer, 'coral-orange', 285, 565, 310, 0.94, false, { freq: 0.85, rotAmp: 0.026 });
     place(this.nearPropsLayer, 'tube-coral', 445, 650, 132, 0.92, false, { freq: 1.0, rotAmp: 0.02 });
-    place(this.nearPropsLayer, 'anemone-pink', 180, 710, 145, 0.88, false, { freq: 1.6, rotAmp: 0.03, breatheAmp: 0.04 });
-    place(this.nearPropsLayer, 'anemone-pink', 595, 835, 165, 0.88, true, { freq: 1.75, rotAmp: 0.035, breatheAmp: 0.045 });
-    place(this.nearPropsLayer, 'anemone-orange', 1845, 610, 175, 0.88, true, { freq: 1.7, rotAmp: 0.035, breatheAmp: 0.04 });
-    place(this.nearPropsLayer, 'anemone-pink', 1755, 825, 150, 0.88, false, { freq: 1.65, rotAmp: 0.03, breatheAmp: 0.04 });
+    place(this.nearPropsLayer, 'anemone-pink', 180, 710, 140, 0.88, false, { freq: 1.6, rotAmp: 0.03, breatheAmp: 0.04 });
+    place(this.nearPropsLayer, 'anemone-pink', 595, 835, 145, 0.88, true, { freq: 1.75, rotAmp: 0.035, breatheAmp: 0.045 });
+
+    // Lush Right-Side Anemone Colony (말미잘 군락지 — clownfish primary habitat!)
+    place(this.nearPropsLayer, 'anemone-orange', 1845, 605, 178, 0.88, true, { freq: 1.65, rotAmp: 0.035, breatheAmp: 0.045, phase: 0.4 });
+    place(this.nearPropsLayer, 'anemone-pink', 1635, 765, 155, 0.88, false, { freq: 1.55, rotAmp: 0.032, breatheAmp: 0.04, phase: 1.1 });
+    place(this.nearPropsLayer, 'anemone-orange', 1735, 795, 162, 0.88, false, { freq: 1.8, rotAmp: 0.038, breatheAmp: 0.048, phase: 2.2 });
+    place(this.nearPropsLayer, 'anemone-pink', 1835, 810, 150, 0.88, true, { freq: 1.7, rotAmp: 0.032, breatheAmp: 0.042, phase: 3.1 });
+    place(this.nearPropsLayer, 'anemone-orange', 1600, 845, 132, 0.88, true, { freq: 1.9, rotAmp: 0.035, breatheAmp: 0.04, phase: 0.8 });
+    place(this.nearPropsLayer, 'anemone-pink', 1715, 860, 138, 0.88, false, { freq: 1.6, rotAmp: 0.03, breatheAmp: 0.04, phase: 1.9 });
 
     // Replace procedural flat kelp ropes with lush AI swaying kelp tufts
     if (map.has('kelp-tall')) {

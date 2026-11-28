@@ -249,7 +249,7 @@ export const OCEAN_SPECIES: SpeciesDefinition[] = [
     nameEn: 'Clownfish',
     description: '주황빛 몸에 하얀 줄무늬를 지녔으며 말미잘 보금자리 주변을 다정하게 지켜요.',
     paletteCategory: 'fish',
-    defaultSpawnCount: 2,
+    defaultSpawnCount: 3,
     sizePx: 68,
     aspectRatio: 1.72,
     accentColor: '#f97316',
