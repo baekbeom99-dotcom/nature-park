@@ -288,3 +288,13 @@
     min-height: 200px;
   }
 }
+
+/* Prevent header Back / CTA button text wrapping */
+.np-pscan-header > button {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.np-pscan-templates {
+  flex: 1;
+  min-width: 0;
+}

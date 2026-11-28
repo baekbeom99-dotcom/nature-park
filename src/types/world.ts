@@ -85,6 +85,7 @@ export interface CreatureRecord {
   biomeId: BiomeId;
   nickname: string;
   studentName?: string;
+  speechBubble?: string;
   source: CreatureSource;
   visibility: 'active' | 'archived';
   textureRef:

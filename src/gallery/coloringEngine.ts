@@ -218,11 +218,45 @@ export class ColoringEngine {
     ctx.drawImage(this.outlineCanvas, 0, 0, this.width, this.height);
   }
 
-  /** Returns a trimmed or full-size transparent-background RGBA canvas ready for SpineMesh. */
+  /** Returns a tight-trimmed transparent-background RGBA canvas matching preset sprite proportions. */
   exportTextureCanvas(): HTMLCanvasElement {
-    const out = document.createElement('canvas');
-    this.renderToCanvas(out, true);
-    return out;
+    const raw = document.createElement('canvas');
+    this.renderToCanvas(raw, true);
+
+    // Find tight bounding box of the creature using maskData (+10px padding)
+    let minX = this.width;
+    let minY = this.height;
+    let maxX = -1;
+    let maxY = -1;
+    for (let y = 0; y < this.height; y++) {
+      const row = y * this.width;
+      for (let x = 0; x < this.width; x++) {
+        if (this.maskData[row + x] > 0) {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+      }
+    }
+
+    if (maxX <= minX || maxY <= minY) {
+      return raw;
+    }
+
+    const pad = 10;
+    const sx = Math.max(0, minX - pad);
+    const sy = Math.max(0, minY - pad);
+    const sw = Math.min(this.width - sx, maxX - minX + 1 + pad * 2);
+    const sh = Math.min(this.height - sy, maxY - minY + 1 + pad * 2);
+
+    const trimmed = document.createElement('canvas');
+    trimmed.width = sw;
+    trimmed.height = sh;
+    const tCtx = trimmed.getContext('2d');
+    if (!tCtx) return raw;
+    tCtx.drawImage(raw, sx, sy, sw, sh, 0, 0, sw, sh);
+    return trimmed;
   }
 
   async exportBlobs(): Promise<{ textureBlob: Blob; thumbBlob: Blob }> {

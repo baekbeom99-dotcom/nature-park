@@ -286,3 +286,21 @@
     padding: 0 14px !important;
   }
 }
+
+/* Gallery header & tool text wrap prevention */
+.np-studio-header > button {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.np-studio-templates {
+  flex: 1;
+  min-width: 0;
+}
+.np-studio-body {
+  grid-template-columns: 216px 1fr 296px;
+}
+.np-studio-tools button {
+  white-space: nowrap;
+  font-size: 14px;
+  padding: 0 10px;
+}

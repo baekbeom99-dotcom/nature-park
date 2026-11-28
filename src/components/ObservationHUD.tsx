@@ -275,6 +275,7 @@ export function ObservationHUD({
           <div className="np-gallery-body">
             {galleryTab === 'digital' && (
               <ColoringStudio
+                biomeId={currentBiome}
                 onBack={() => switchMode('observation')}
                 onSubmit={async (drawing) => {
                   await onSubmitDrawing?.({ ...drawing, source: 'digital' });
@@ -285,6 +286,7 @@ export function ObservationHUD({
             {galleryTab === 'print' && (
               <PaperScanPanel
                 mode="print"
+                biomeId={currentBiome}
                 onBack={() => switchMode('observation')}
                 onSubmit={async (drawing) => {
                   await onSubmitDrawing?.(drawing);
@@ -295,6 +297,7 @@ export function ObservationHUD({
             {galleryTab === 'scan' && (
               <PaperScanPanel
                 mode="scan"
+                biomeId={currentBiome}
                 onBack={() => switchMode('observation')}
                 onSubmit={async (drawing) => {
                   await onSubmitDrawing?.(drawing);

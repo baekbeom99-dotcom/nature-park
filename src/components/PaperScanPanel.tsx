@@ -1,23 +1,31 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { COLORING_TEMPLATES, type ColoringTemplateMeta } from '../gallery/templates';
 import {
   A4_SCAN_RECT,
   A4_SHEET_HEIGHT,
   A4_SHEET_WIDTH,
   buildPrintableSheetCanvas,
+  buildPrintableSheetCanvasAsync,
   downloadTemplateSheetPng,
   printTemplateSheet,
 } from '../gallery/print/printSheet';
 import { processScannedCanvas, type ScanResult } from '../gallery/scan/scanProcessor';
-import type { Vec2 } from '../types/world';
+import type { BiomeId, Vec2 } from '../types/world';
 import type { SubmittedDrawing } from './ColoringStudio';
 import './paperScan.css';
 
 export interface PaperScanPanelProps {
   mode: 'print' | 'scan';
+  biomeId?: BiomeId;
   onBack: () => void;
   onSubmit: (drawing: SubmittedDrawing & { source: 'scan' }) => Promise<void> | void;
 }
+
+const BIOME_SEND_LABEL: Record<BiomeId, string> = {
+  ocean: '🌊 바다로 보내기',
+  grassland: '🌿 초원으로 보내기',
+  desert: '🏜️ 사막으로 보내기',
+};
 
 const CORNER_LABELS = ['좌상(TL)', '우상(TR)', '우하(BR)', '좌하(BL)'] as const;
 
@@ -36,11 +44,18 @@ function defaultQuadForSize(w: number, h: number): [Vec2, Vec2, Vec2, Vec2] {
   ];
 }
 
-export function PaperScanPanel({ mode, onBack, onSubmit }: PaperScanPanelProps) {
-  const initialTpl = COLORING_TEMPLATES[0];
+export function PaperScanPanel({ mode, biomeId, onBack, onSubmit }: PaperScanPanelProps) {
+  const availableTemplates = useMemo(() => {
+    if (!biomeId) return COLORING_TEMPLATES;
+    const filtered = COLORING_TEMPLATES.filter((t) => t.biomeId === biomeId);
+    return filtered.length > 0 ? filtered : COLORING_TEMPLATES;
+  }, [biomeId]);
+
+  const initialTpl = availableTemplates[0];
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>(initialTpl.id);
   const [studentName, setStudentName] = useState<string>('');
   const [nickname, setNickname] = useState<string>(initialTpl.defaultNickname || initialTpl.nameKo);
+  const [speechBubble, setSpeechBubble] = useState<string>('');
   const [brightness, setBrightness] = useState<number>(1.0);
   const [saturation, setSaturation] = useState<number>(1.1);
   const [quad, setQuad] = useState<[Vec2, Vec2, Vec2, Vec2]>(() =>
@@ -54,6 +69,14 @@ export function PaperScanPanel({ mode, onBack, onSubmit }: PaperScanPanelProps) 
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [draggingCorner, setDraggingCorner] = useState<number | null>(null);
 
+  useEffect(() => {
+    if (!availableTemplates.some((t) => t.id === selectedTemplateId)) {
+      const next = availableTemplates[0];
+      setSelectedTemplateId(next.id);
+      setNickname(next.defaultNickname || next.nameKo);
+    }
+  }, [availableTemplates, selectedTemplateId]);
+
   const printPreviewRef = useRef<HTMLCanvasElement | null>(null);
   const sourceCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const resultCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -62,26 +85,34 @@ export function PaperScanPanel({ mode, onBack, onSubmit }: PaperScanPanelProps) 
   const streamRef = useRef<MediaStream | null>(null);
 
   const currentTemplate: ColoringTemplateMeta =
-    COLORING_TEMPLATES.find((t) => t.id === selectedTemplateId) ?? COLORING_TEMPLATES[0];
+    availableTemplates.find((t) => t.id === selectedTemplateId) ?? availableTemplates[0];
+  const sendLabel = BIOME_SEND_LABEL[biomeId ?? 'ocean'];
 
   const handleSelectTemplate = (tpl: ColoringTemplateMeta) => {
     setSelectedTemplateId(tpl.id);
     setNickname(tpl.defaultNickname || tpl.nameKo);
   };
 
-  // 인쇄 모드: A4 마커 시트 실시간 미리보기
+  // 인쇄 모드: A4 마커 시트 실시간 미리보기 (고화질 도안 비동기 업그레이드)
   useEffect(() => {
     if (mode !== 'print') return;
-    const target = printPreviewRef.current;
-    if (!target) return;
-    const sheet = buildPrintableSheetCanvas(selectedTemplateId);
-    target.width = sheet.width;
-    target.height = sheet.height;
-    const ctx = target.getContext('2d');
-    if (ctx) {
-      ctx.clearRect(0, 0, target.width, target.height);
-      ctx.drawImage(sheet, 0, 0);
-    }
+    let cancelled = false;
+    const drawSheet = (sheet: HTMLCanvasElement) => {
+      const target = printPreviewRef.current;
+      if (!target || cancelled) return;
+      target.width = sheet.width;
+      target.height = sheet.height;
+      const ctx = target.getContext('2d');
+      if (ctx) {
+        ctx.clearRect(0, 0, target.width, target.height);
+        ctx.drawImage(sheet, 0, 0);
+      }
+    };
+    drawSheet(buildPrintableSheetCanvas(selectedTemplateId));
+    void buildPrintableSheetCanvasAsync(selectedTemplateId).then(drawSheet);
+    return () => {
+      cancelled = true;
+    };
   }, [mode, selectedTemplateId]);
 
   // 카메라 스트림 정리
@@ -267,12 +298,14 @@ export function PaperScanPanel({ mode, onBack, onSubmit }: PaperScanPanelProps) 
       const cleanStudent = studentName.trim().slice(0, 12);
       const cleanNickname =
         nickname.trim().slice(0, 16) || currentTemplate.defaultNickname || currentTemplate.nameKo;
+      const cleanSpeech = speechBubble.trim().slice(0, 20);
 
       await onSubmit({
         speciesId: currentTemplate.speciesId,
         templateId: currentTemplate.id,
         nickname: cleanNickname,
         studentName: cleanStudent,
+        speechBubble: cleanSpeech || undefined,
         textureCanvas: res.textureCanvas,
         textureBlob: res.textureBlob,
         thumbBlob: res.thumbBlob,
@@ -292,7 +325,7 @@ export function PaperScanPanel({ mode, onBack, onSubmit }: PaperScanPanelProps) 
           </button>
 
           <div className="np-pscan-templates" role="tablist" aria-label="인쇄 도안 선택">
-            {COLORING_TEMPLATES.map((tpl) => (
+            {availableTemplates.map((tpl) => (
               <button
                 key={tpl.id}
                 type="button"
@@ -368,7 +401,7 @@ export function PaperScanPanel({ mode, onBack, onSubmit }: PaperScanPanelProps) 
         </button>
 
         <div className="np-pscan-templates" role="tablist" aria-label="스캔 도안 선택">
-          {COLORING_TEMPLATES.map((tpl) => (
+          {availableTemplates.map((tpl) => (
             <button
               key={tpl.id}
               type="button"
@@ -387,9 +420,9 @@ export function PaperScanPanel({ mode, onBack, onSubmit }: PaperScanPanelProps) 
           className="np-pscan-primary"
           onClick={() => void handleSubmit()}
           disabled={submitting}
-          aria-label="바다로 보내기"
+          aria-label={sendLabel.replace(/^[^\s]+\s/, '')}
         >
-          🌊 바다로 보내기
+          {sendLabel}
         </button>
       </header>
 
@@ -570,13 +603,25 @@ export function PaperScanPanel({ mode, onBack, onSubmit }: PaperScanPanelProps) 
             />
           </label>
 
+          <label className="np-pscan-field">
+            <span>💬 말풍선 (선택)</span>
+            <input
+              type="text"
+              aria-label="말풍선"
+              placeholder="예: 안녕! 같이 놀자!"
+              maxLength={20}
+              value={speechBubble}
+              onChange={(e) => setSpeechBubble(e.target.value.slice(0, 20))}
+            />
+          </label>
+
           <button
             type="button"
             className="np-pscan-primary"
             onClick={() => void handleSubmit()}
             disabled={submitting}
           >
-            🌊 바다로 보내기
+            {sendLabel}
           </button>
         </aside>
       </div>

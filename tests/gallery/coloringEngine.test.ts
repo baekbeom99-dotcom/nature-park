@@ -18,7 +18,7 @@ function makeMockLayers(): TemplateLayers {
 }
 
 describe('ColoringEngine & Templates', () => {
-  it('defines all 10 kawaii coloring templates (ocean + grassland)', () => {
+  it('defines all 16 kawaii coloring templates (ocean + grassland + desert)', () => {
     expect(COLORING_TEMPLATES.map((t) => t.id)).toEqual([
       'tpl-blue-tang',
       'tpl-butterfly-fish',
@@ -26,10 +26,16 @@ describe('ColoringEngine & Templates', () => {
       'tpl-pufferfish',
       'tpl-baby-whale',
       'tpl-crab',
+      'tpl-clownfish',
+      'tpl-jellyfish',
+      'tpl-octopus',
+      'tpl-seahorse',
       'tpl-rabbit',
       'tpl-deer',
       'tpl-fox',
       'tpl-butterfly',
+      'tpl-camel',
+      'tpl-fennec-fox',
     ]);
   });
 

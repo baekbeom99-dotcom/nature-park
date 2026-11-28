@@ -281,10 +281,11 @@ export default function App() {
         biomeId: targetBiome,
         nickname: drawing.nickname,
         studentName: drawing.studentName || undefined,
+        speechBubble: drawing.speechBubble?.trim() || undefined,
         source: drawing.source ?? 'digital',
         visibility: 'active',
         textureRef: { kind: 'local-blob', blobKey: `tex:${id}`, thumbBlobKey: `thumb:${id}` },
-        scale: 1.05,
+        scale: 1,
         createdAt: Date.now(),
         roomId: classroomRoomId ?? undefined,
       };

@@ -1,4 +1,4 @@
-import { COLORING_TEMPLATES, renderTemplateLayers } from '../templates';
+import { COLORING_TEMPLATES, loadTemplateLayersAsync, renderTemplateLayers, type TemplateLayers } from '../templates';
 import { CORNER_MARKER_IDS, drawFiducialMarker } from '../scan/fiducial';
 
 export const A4_SHEET_WIDTH = 1240;
@@ -8,14 +8,13 @@ export const A4_SCAN_RECT = { x: 160, y: 260, size: 920 } as const;
 export const A4_MARKER_SIZE = 96;
 export const A4_MARKER_INSET = 48;
 
-/**
- * Builds an A4 printable coloring sheet canvas with:
- * - 4 corner fiducial markers (IDs 0=TL, 1=TR, 2=BR, 3=BL)
- * - Korean title & instruction header
- * - Centered square template outline matching A4_SCAN_RECT
- * - Student name line at the bottom
- */
-export function buildPrintableSheetCanvas(templateId: string): HTMLCanvasElement {
+const BIOME_TITLE_KO: Record<string, string> = {
+  ocean: '바닷속 친구들',
+  grassland: '푸른 초원 친구들',
+  desert: '황금 사막 친구들',
+};
+
+function composePrintableSheet(templateId: string, layers: TemplateLayers): HTMLCanvasElement {
   const meta = COLORING_TEMPLATES.find((t) => t.id === templateId) ?? COLORING_TEMPLATES[0];
   const canvas = document.createElement('canvas');
   canvas.width = A4_SHEET_WIDTH;
@@ -49,17 +48,17 @@ export function buildPrintableSheetCanvas(templateId: string): HTMLCanvasElement
   drawFiducialMarker(ctx, CORNER_MARKER_IDS[3], leftX, botY, mSize);
 
   // Header title & instructions
+  const biomeTitle = BIOME_TITLE_KO[meta.biomeId] ?? '자연 친구들';
   ctx.fillStyle = '#1E293B';
   ctx.font = 'bold 44px sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText(`Nature Park 바닷속 친구들 — ${meta.nameKo}`, A4_SHEET_WIDTH / 2, 102);
+  ctx.fillText(`Nature Park ${biomeTitle} — ${meta.nameKo}`, A4_SHEET_WIDTH / 2, 102);
 
   ctx.fillStyle = '#64748B';
   ctx.font = '24px sans-serif';
   ctx.fillText('선 안쪽을 예쁘게 색칠한 뒤, 네 모서리 마커가 모두 보이도록 촬영하세요!', A4_SHEET_WIDTH / 2, 148);
 
   // Template outline centered inside A4_SCAN_RECT
-  const layers = renderTemplateLayers(meta.id, A4_SCAN_RECT.size);
   ctx.drawImage(layers.outlineCanvas, A4_SCAN_RECT.x, A4_SCAN_RECT.y, A4_SCAN_RECT.size, A4_SCAN_RECT.size);
 
   // Student name footer
@@ -75,6 +74,24 @@ export function buildPrintableSheetCanvas(templateId: string): HTMLCanvasElement
   ctx.fillText('※ 인쇄 시 "배율 100% / 여백 없음"을 권장합니다.', A4_SHEET_WIDTH / 2, 1620);
 
   return canvas;
+}
+
+/**
+ * Builds an A4 printable coloring sheet canvas synchronously (procedural fallback).
+ */
+export function buildPrintableSheetCanvas(templateId: string): HTMLCanvasElement {
+  const meta = COLORING_TEMPLATES.find((t) => t.id === templateId) ?? COLORING_TEMPLATES[0];
+  const layers = renderTemplateLayers(meta.id, A4_SCAN_RECT.size);
+  return composePrintableSheet(meta.id, layers);
+}
+
+/**
+ * Builds an A4 printable coloring sheet canvas using the high-res AI kawaii outline when available.
+ */
+export async function buildPrintableSheetCanvasAsync(templateId: string): Promise<HTMLCanvasElement> {
+  const meta = COLORING_TEMPLATES.find((t) => t.id === templateId) ?? COLORING_TEMPLATES[0];
+  const layers = await loadTemplateLayersAsync(meta.id, A4_SCAN_RECT.size);
+  return composePrintableSheet(meta.id, layers);
 }
 
 export function downloadTemplateSheetPng(templateId: string): void {

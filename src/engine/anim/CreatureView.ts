@@ -1,4 +1,4 @@
-import { Container, Graphics, MeshPlane, type Texture } from 'pixi.js';
+import { Container, Graphics, MeshPlane, Text, type Texture } from 'pixi.js';
 import type { CreatureInstance } from '../../types/world';
 import { clamp, lerp, lerpAngle, normalizeAngle } from '../core/vec2';
 import { depthScale } from '../sim/behaviors';
@@ -25,6 +25,7 @@ export class CreatureView {
   readonly container: Container;
   private readonly mesh: MeshPlane;
   private readonly selectionRing: Graphics;
+  private readonly speechContainer: Container | null = null;
   private readonly cols: number;
   private readonly rows: number;
   private readonly baseWidth: number;
@@ -59,6 +60,45 @@ export class CreatureView {
     this.selectionRing.stroke({ width: 3, color: 0xffffff, alpha: 0.9 });
     this.selectionRing.visible = false;
     this.container.addChild(this.selectionRing);
+
+    const speechText = creature.record.speechBubble?.trim();
+    if (speechText) {
+      const bubble = new Container();
+      const label = new Text({
+        text: speechText,
+        style: {
+          fontFamily: "system-ui, 'Noto Sans KR', sans-serif",
+          fontSize: 15,
+          fontWeight: '700',
+          fill: 0x1e293b,
+          align: 'center',
+        },
+      });
+      label.anchor.set(0.5, 0.5);
+
+      const padX = 14;
+      const padY = 8;
+      const bw = Math.max(54, label.width + padX * 2);
+      const bh = Math.max(30, label.height + padY * 2);
+
+      const bg = new Graphics();
+      bg.roundRect(-bw * 0.5, -bh - 8, bw, bh, 14);
+      bg.fill({ color: 0xffffff, alpha: 0.94 });
+      bg.stroke({ width: 2.5, color: 0x2c2238, alpha: 0.9 });
+      // Little speech tail pointer
+      bg.moveTo(-6, -8);
+      bg.lineTo(0, 0);
+      bg.lineTo(6, -8);
+      bg.closePath();
+      bg.fill({ color: 0xffffff, alpha: 0.94 });
+      bg.stroke({ width: 2, color: 0x2c2238, alpha: 0.9 });
+
+      label.position.set(0, -bh * 0.5 - 8);
+      bubble.addChild(bg, label);
+      bubble.position.set(0, -(this.baseHeight * 0.55 + 14));
+      this.speechContainer = bubble;
+      this.container.addChild(bubble);
+    }
   }
 
   get inFarLayer(): boolean {
@@ -115,6 +155,13 @@ export class CreatureView {
       const pulse = 1 + 0.07 * Math.sin(timeSec * 5);
       this.selectionRing.scale.set(pulse);
       this.selectionRing.alpha = 0.65 + 0.3 * Math.sin(timeSec * 5);
+    }
+
+    // Keep speech bubble upright and never mirrored when creature flips left/right
+    if (this.speechContainer) {
+      const safeX = Math.abs(squashX) < 0.08 ? (squashX >= 0 ? 0.08 : -0.08) : squashX;
+      this.speechContainer.scale.set(1 / (safeX * eatPulse), 1 / eatPulse);
+      this.speechContainer.rotation = -this.container.rotation;
     }
 
     // Deform mesh vertices in-place

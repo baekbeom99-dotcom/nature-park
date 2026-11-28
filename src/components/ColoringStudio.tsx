@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   COLORING_TEMPLATES,
   loadTemplateLayersAsync,
@@ -6,6 +6,7 @@ import {
   type ColoringTemplateMeta,
 } from '../gallery/templates';
 import { ColoringEngine } from '../gallery/coloringEngine';
+import type { BiomeId } from '../types/world';
 import './studio.css';
 
 export interface SubmittedDrawing {
@@ -13,15 +14,23 @@ export interface SubmittedDrawing {
   templateId: string;
   nickname: string;
   studentName: string;
+  speechBubble?: string;
   textureCanvas: HTMLCanvasElement;
   textureBlob: Blob;
   thumbBlob: Blob;
 }
 
 export interface ColoringStudioProps {
+  biomeId?: BiomeId;
   onBack: () => void;
   onSubmit: (drawing: SubmittedDrawing) => Promise<void> | void;
 }
+
+const BIOME_BUTTON_LABELS: Record<BiomeId, { back: string; send: string }> = {
+  ocean: { back: '바다로 돌아가기', send: '🌊 바다로 보내기' },
+  grassland: { back: '초원으로 돌아가기', send: '🌿 초원으로 보내기' },
+  desert: { back: '사막으로 돌아가기', send: '🏜️ 사막으로 보내기' },
+};
 
 export type StudioTool = 'brush' | 'fill' | 'eraser';
 export type BrushSizeKey = 'sm' | 'md' | 'lg';
@@ -61,17 +70,34 @@ export const STUDIO_PALETTE: { hex: string; nameKo: string }[] = [
 
 const CANVAS_SIZE = 512;
 
-export function ColoringStudio({ onBack, onSubmit }: ColoringStudioProps) {
-  const initialTpl = COLORING_TEMPLATES[0];
+export function ColoringStudio({ biomeId, onBack, onSubmit }: ColoringStudioProps) {
+  const availableTemplates = useMemo(() => {
+    if (!biomeId) return COLORING_TEMPLATES;
+    const filtered = COLORING_TEMPLATES.filter((t) => t.biomeId === biomeId);
+    return filtered.length > 0 ? filtered : COLORING_TEMPLATES;
+  }, [biomeId]);
+
+  const initialTpl = availableTemplates[0];
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>(initialTpl.id);
   const [tool, setTool] = useState<StudioTool>('brush');
   const [brushSize, setBrushSize] = useState<BrushSizeKey>('md');
   const [color, setColor] = useState<string>(initialTpl.accentColor || STUDIO_PALETTE[0].hex);
   const [studentName, setStudentName] = useState<string>('');
   const [nickname, setNickname] = useState<string>(initialTpl.defaultNickname || initialTpl.nameKo);
+  const [speechBubble, setSpeechBubble] = useState<string>('');
   const [canUndo, setCanUndo] = useState<boolean>(false);
   const [canRedo, setCanRedo] = useState<boolean>(false);
   const [submitting, setSubmitting] = useState<boolean>(false);
+
+  // 환경(바이옴) 변경 시 해당 환경의 첫 번째 도안으로 자동 전환
+  useEffect(() => {
+    if (!availableTemplates.some((t) => t.id === selectedTemplateId)) {
+      const next = availableTemplates[0];
+      setSelectedTemplateId(next.id);
+      setNickname(next.defaultNickname || next.nameKo);
+      if (next.accentColor) setColor(next.accentColor);
+    }
+  }, [availableTemplates, selectedTemplateId]);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const engineRef = useRef<ColoringEngine | null>(null);
@@ -82,7 +108,8 @@ export function ColoringStudio({ onBack, onSubmit }: ColoringStudioProps) {
   });
 
   const currentTemplate: ColoringTemplateMeta =
-    COLORING_TEMPLATES.find((t) => t.id === selectedTemplateId) ?? COLORING_TEMPLATES[0];
+    availableTemplates.find((t) => t.id === selectedTemplateId) ?? availableTemplates[0];
+  const biomeLabels = BIOME_BUTTON_LABELS[biomeId ?? 'ocean'];
 
   const syncRender = useCallback(() => {
     const engine = engineRef.current;
@@ -219,11 +246,13 @@ export function ColoringStudio({ onBack, onSubmit }: ColoringStudioProps) {
       const cleanStudent = studentName.trim().slice(0, 12);
       const cleanNickname =
         nickname.trim().slice(0, 16) || currentTemplate.defaultNickname || currentTemplate.nameKo;
+      const cleanSpeech = speechBubble.trim().slice(0, 20);
       await onSubmit({
         speciesId: currentTemplate.speciesId,
         templateId: currentTemplate.id,
         nickname: cleanNickname,
         studentName: cleanStudent,
+        speechBubble: cleanSpeech || undefined,
         textureCanvas,
         textureBlob,
         thumbBlob,
@@ -236,12 +265,12 @@ export function ColoringStudio({ onBack, onSubmit }: ColoringStudioProps) {
   return (
     <section className="np-studio" aria-label="디지털 컬러링 스튜디오" data-testid="coloring-studio">
       <header className="np-studio-header">
-        <button type="button" onClick={onBack} aria-label="바다로 돌아가기">
-          ← 바다로 돌아가기
+        <button type="button" onClick={onBack} aria-label={biomeLabels.back}>
+          ← {biomeLabels.back}
         </button>
 
         <div className="np-studio-templates" role="tablist" aria-label="도안 선택">
-          {COLORING_TEMPLATES.map((tpl) => (
+          {availableTemplates.map((tpl) => (
             <button
               key={tpl.id}
               type="button"
@@ -260,9 +289,9 @@ export function ColoringStudio({ onBack, onSubmit }: ColoringStudioProps) {
           className="np-studio-submit"
           onClick={() => void handleSubmit()}
           disabled={submitting}
-          aria-label="바다로 보내기"
+          aria-label={biomeLabels.send.replace(/^[^\s]+\s/, '')}
         >
-          🌊 바다로 보내기
+          {biomeLabels.send}
         </button>
       </header>
 
@@ -400,6 +429,18 @@ export function ColoringStudio({ onBack, onSubmit }: ColoringStudioProps) {
               maxLength={16}
               value={nickname}
               onChange={(e) => setNickname(e.target.value.slice(0, 16))}
+            />
+          </label>
+
+          <label className="np-studio-field">
+            <span>💬 말풍선 (선택)</span>
+            <input
+              type="text"
+              aria-label="말풍선"
+              placeholder="예: 안녕! 같이 놀자!"
+              maxLength={20}
+              value={speechBubble}
+              onChange={(e) => setSpeechBubble(e.target.value.slice(0, 20))}
             />
           </label>
         </aside>

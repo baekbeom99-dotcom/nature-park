@@ -59,16 +59,31 @@ afterEach(() => {
 });
 
 describe('ColoringStudio', () => {
-  it('6종 도안 탭을 표시하고 도안 전환 시 생물 이름 기본값을 갱신한다', () => {
+  it('전체 도안 탭을 표시하고 도안 전환 시 생물 이름 기본값을 갱신한다', () => {
     render(<ColoringStudio onBack={vi.fn()} onSubmit={vi.fn()} />);
 
     const tabs = screen.getAllByRole('tab');
-    expect(tabs).toHaveLength(10);
+    expect(tabs).toHaveLength(16);
     expect(screen.getByLabelText('생물 이름')).toHaveValue('내 블루탱');
 
     fireEvent.click(screen.getByRole('tab', { name: /바다거북/ }));
     expect(screen.getByRole('tab', { name: /바다거북/ })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByLabelText('생물 이름')).toHaveValue('내 바다거북');
+  });
+
+  it('biomeId 지정 시 해당 환경에 맞는 생물 도안만 표시한다', () => {
+    const { rerender } = render(<ColoringStudio biomeId="ocean" onBack={vi.fn()} onSubmit={vi.fn()} />);
+    expect(screen.getAllByRole('tab')).toHaveLength(10);
+    expect(screen.queryByRole('tab', { name: /꽃사슴/ })).toBeNull();
+
+    rerender(<ColoringStudio biomeId="grassland" onBack={vi.fn()} onSubmit={vi.fn()} />);
+    expect(screen.getAllByRole('tab')).toHaveLength(4);
+    expect(screen.getByRole('tab', { name: /꽃사슴/ })).toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: /바다거북/ })).toBeNull();
+
+    rerender(<ColoringStudio biomeId="desert" onBack={vi.fn()} onSubmit={vi.fn()} />);
+    expect(screen.getAllByRole('tab')).toHaveLength(2);
+    expect(screen.getByRole('tab', { name: /사막 낙타/ })).toBeInTheDocument();
   });
 
   it('브러시/채우기/지우개 도구, 브러시 크기, 팔레트 색상 전환이 동작한다', () => {
@@ -134,6 +149,10 @@ describe('ColoringStudio', () => {
     fireEvent.change(nicknameInput, { target: { value: '푸른고래' } });
     expect(nicknameInput).toHaveValue('푸른고래');
 
+    const speechInput = screen.getByLabelText('말풍선');
+    fireEvent.change(speechInput, { target: { value: '안녕! 같이 놀자!' } });
+    expect(speechInput).toHaveValue('안녕! 같이 놀자!');
+
     fireEvent.click(screen.getByRole('button', { name: '바다로 보내기' }));
 
     await waitFor(() => {
@@ -145,6 +164,7 @@ describe('ColoringStudio', () => {
     expect(submitted.templateId).toBe('tpl-baby-whale');
     expect(submitted.nickname).toBe('푸른고래');
     expect(submitted.studentName).toBe('김하늘별바다산호초고래친');
+    expect(submitted.speechBubble).toBe('안녕! 같이 놀자!');
     expect(submitted.textureCanvas).toBeInstanceOf(HTMLCanvasElement);
     expect(submitted.textureBlob).toBeInstanceOf(Blob);
     expect(submitted.thumbBlob).toBeInstanceOf(Blob);

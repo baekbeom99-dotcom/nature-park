@@ -1,7 +1,7 @@
 import os
 import numpy as np
 from PIL import Image
-from scipy.ndimage import binary_fill_holes, binary_dilation, label
+from scipy.ndimage import binary_fill_holes, binary_dilation, label, sobel
 
 ARTIFACT_DIR = r"C:\Users\user\.gemini\antigravity\brain\7da1c9fd-9f0e-4da9-834f-2abf7121a577"
 
@@ -34,7 +34,7 @@ def process_one(species_id: str, filename: str) -> None:
     arr = np.array(im, dtype=np.float32)
     rgb = arr[:, :, :3]
 
-    # 1. Key pure white background using flood-fill from image border (preserves white eyes & bellies)
+    # 1. Key pure white background (preserves white eyes & bellies via binary_fill_holes)
     dist_white = np.linalg.norm(255.0 - rgb, axis=2)
     non_white = dist_white > 24.0
     fg = binary_fill_holes(non_white)
@@ -53,12 +53,11 @@ def process_one(species_id: str, filename: str) -> None:
     x0, x1 = max(0, int(xs.min()) - 14), min(rgba.shape[1], int(xs.max()) + 15)
     cropped = Image.fromarray(rgba[y0:y1, x0:x1].astype(np.uint8), "RGBA")
 
-    # Save game sprite (max 512px)
     sprite = cropped.copy()
     sprite.thumbnail((SPRITE_MAX, SPRITE_MAX), Image.Resampling.LANCZOS)
     sprite.save(f"public/assets/sprites/{species_id}.png", "PNG", optimize=True)
 
-    # 2. Build 512x512 square canvas for pixel-exact coloring template (outline + region mask)
+    # 2. Build 512x512 square canvas for pixel-exact coloring template
     canvas = Image.new("RGBA", (TEMPLATE_SIZE, TEMPLATE_SIZE), (0, 0, 0, 0))
     fit = cropped.copy()
     max_inner = int(TEMPLATE_SIZE * 0.86)
@@ -72,17 +71,27 @@ def process_one(species_id: str, filename: str) -> None:
     calpha = carr[:, :, 3]
     in_body = calpha > 96
 
-    # Detect crisp dark brown-plum outlines + glossy dark eyes (low luminance & low saturation)
+    # Combine dark-ink detection + Sobel chromatic edge detection for crisp inner motifs (stars, stripes, claws)
     lum = 0.299 * crgb[:, :, 0] + 0.587 * crgb[:, :, 1] + 0.114 * crgb[:, :, 2]
     max_c = np.max(crgb, axis=2)
     min_c = np.min(crgb, axis=2)
     sat = (max_c - min_c) / np.maximum(max_c, 1.0)
 
-    # Lineart alpha smoothly extracts dark ink lines & eyes while ignoring pastel fills
-    is_line_hard = in_body & (lum < 128.0) & (sat < 0.55)
-    line_strength = np.clip((145.0 - lum) / 55.0, 0.0, 1.0)
-    line_alpha = np.where(in_body & (sat < 0.62), line_strength * 255.0, 0.0)
-    line_alpha = np.where(line_alpha < 36.0, 0.0, line_alpha)
+    # Dark ink lines (outlines + glossy eyes + smile)
+    dark_strength = np.clip((152.0 - lum) / 52.0, 0.0, 1.0)
+    dark_alpha = np.where(in_body & (sat < 0.68), dark_strength * 255.0, 0.0)
+
+    # Color-boundary edge detection (catches golden star edges, belly ribs, fawn spots cleanly)
+    gx_r, gy_r = sobel(crgb[:, :, 0], axis=1), sobel(crgb[:, :, 0], axis=0)
+    gx_g, gy_g = sobel(crgb[:, :, 1], axis=1), sobel(crgb[:, :, 1], axis=0)
+    gx_b, gy_b = sobel(crgb[:, :, 2], axis=1), sobel(crgb[:, :, 2], axis=0)
+    grad = np.sqrt(gx_r**2 + gy_r**2 + gx_g**2 + gy_g**2 + gx_b**2 + gy_b**2) / 4.0
+    # Ignore pure gloss highlights (very bright white) while keeping distinct color borders
+    inner_edge = in_body & (lum < 235.0) & (grad > 68.0)
+    edge_alpha = np.where(inner_edge, np.clip((grad - 62.0) / 55.0, 0.0, 1.0) * 210.0, 0.0)
+
+    line_alpha = np.maximum(dark_alpha, edge_alpha)
+    line_alpha = np.where(line_alpha < 44.0, 0.0, line_alpha)
 
     outline = np.zeros((TEMPLATE_SIZE, TEMPLATE_SIZE, 4), dtype=np.uint8)
     outline[:, :, 0] = 44  # #2C2238 cozy dark brown-plum ink
@@ -93,40 +102,36 @@ def process_one(species_id: str, filename: str) -> None:
         f"public/assets/templates/{species_id}-outline.png", "PNG", optimize=True
     )
 
-    # 3. Region-ID mask: connected components of paintable interior separated by hard dark outlines
-    barrier = binary_dilation(is_line_hard, iterations=1)
+    # 3. Region-ID mask: connected components separated by dark lines + crisp color borders
+    is_barrier = (dark_alpha > 110.0) | (edge_alpha > 115.0)
+    barrier = binary_dilation(is_barrier, iterations=1)
     paintable = in_body & (~barrier)
     labeled, num = label(paintable)
 
-    # Filter tiny noise speckles (< 40px) and assign clean region IDs 1..254 in R channel
     mask_rgba = np.zeros((TEMPLATE_SIZE, TEMPLATE_SIZE, 4), dtype=np.uint8)
     region_id = 1
     if num > 0:
         counts = np.bincount(labeled.ravel())
-        # Sort largest regions first so main body parts always get IDs 1..200
         order = np.argsort(counts[1:])[::-1] + 1
         remap = np.zeros(num + 1, dtype=np.uint8)
         for comp_idx in order:
-            if counts[comp_idx] < 35:
+            if counts[comp_idx] < 45:
                 continue
             if region_id > 250:
                 break
             remap[comp_idx] = region_id
             region_id += 1
         mapped = remap[labeled]
-        # Dilate 1px under outlines so flood-fill leaves zero white halo gaps
-        for _ in range(2):
+        for _ in range(3):
             empty_under_line = (mapped == 0) & in_body
             if not np.any(empty_under_line):
                 break
-            # Propagate nearest neighbor ID from 4-neighbors
             up = np.roll(mapped, 1, axis=0)
             down = np.roll(mapped, -1, axis=0)
             left = np.roll(mapped, 1, axis=1)
             right = np.roll(mapped, -1, axis=1)
             fill_val = np.maximum(np.maximum(up, down), np.maximum(left, right))
             mapped = np.where(empty_under_line & (fill_val > 0), fill_val, mapped)
-        # Ensure any remaining interior pixel gets region 1
         mapped = np.where(in_body & (mapped == 0), 1, mapped)
         mask_rgba[:, :, 0] = mapped
         mask_rgba[:, :, 3] = np.where(mapped > 0, 255, 0)

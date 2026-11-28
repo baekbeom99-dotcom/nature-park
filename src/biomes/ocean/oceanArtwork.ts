@@ -705,61 +705,92 @@ function buildSurfaceTexture(): Texture {
 }
 
 function buildLightRayTexture(): Texture {
-  const [c, ctx] = makeCanvas(280, SCENE_H);
-  const g = ctx.createLinearGradient(140, 0, 140, SCENE_H * 0.92);
-  g.addColorStop(0, 'rgba(215, 252, 255, 0.95)');
-  g.addColorStop(0.35, 'rgba(180, 242, 255, 0.55)');
-  g.addColorStop(0.75, 'rgba(135, 225, 255, 0.16)');
-  g.addColorStop(1, 'rgba(110, 210, 255, 0)');
-  ctx.fillStyle = g;
-  ctx.beginPath();
-  ctx.moveTo(95, 0);
-  ctx.lineTo(185, 0);
-  ctx.lineTo(275, SCENE_H);
-  ctx.lineTo(5, SCENE_H);
-  ctx.closePath();
-  ctx.fill();
+  const [c, ctx] = makeCanvas(320, SCENE_H);
+  // Soft horizontally-feathered sunbeam shaft (zero hard edges!)
+  const [beam, bctx] = makeCanvas(320, SCENE_H);
+  const vg = bctx.createLinearGradient(160, 0, 160, SCENE_H * 0.94);
+  vg.addColorStop(0, 'rgba(224, 253, 255, 0.92)');
+  vg.addColorStop(0.38, 'rgba(182, 245, 255, 0.48)');
+  vg.addColorStop(0.76, 'rgba(130, 224, 255, 0.14)');
+  vg.addColorStop(1, 'rgba(110, 210, 255, 0)');
+  bctx.fillStyle = vg;
+  bctx.beginPath();
+  bctx.moveTo(118, 0);
+  bctx.lineTo(202, 0);
+  bctx.lineTo(304, SCENE_H);
+  bctx.lineTo(16, SCENE_H);
+  bctx.closePath();
+  bctx.fill();
+
+  // Horizontal edge feather mask
+  bctx.globalCompositeOperation = 'destination-in';
+  const hg = bctx.createLinearGradient(0, 0, 320, 0);
+  hg.addColorStop(0, 'rgba(255,255,255,0)');
+  hg.addColorStop(0.28, 'rgba(255,255,255,0.85)');
+  hg.addColorStop(0.5, 'rgba(255,255,255,1)');
+  hg.addColorStop(0.72, 'rgba(255,255,255,0.85)');
+  hg.addColorStop(1, 'rgba(255,255,255,0)');
+  bctx.fillStyle = hg;
+  bctx.fillRect(0, 0, 320, SCENE_H);
+
+  ctx.drawImage(beam, 0, 0);
   return Texture.from(c);
+}
+
+function traceSmoothRidge(ctx: CanvasRenderingContext2D, pts: [number, number][], closeBottomY?: number): void {
+  if (pts.length < 2) return;
+  ctx.beginPath();
+  if (closeBottomY !== undefined) {
+    ctx.moveTo(pts[0][0], closeBottomY);
+    ctx.lineTo(pts[0][0], pts[0][1]);
+  } else {
+    ctx.moveTo(pts[0][0], pts[0][1]);
+  }
+  for (let i = 1; i < pts.length - 1; i++) {
+    const mx = (pts[i][0] + pts[i + 1][0]) * 0.5;
+    const my = (pts[i][1] + pts[i + 1][1]) * 0.5;
+    ctx.quadraticCurveTo(pts[i][0], pts[i][1], mx, my);
+  }
+  const last = pts[pts.length - 1];
+  ctx.lineTo(last[0], last[1]);
+  if (closeBottomY !== undefined) {
+    ctx.lineTo(last[0], closeBottomY);
+    ctx.closePath();
+  }
 }
 
 function buildFarReefTexture(): Texture {
   const [c, ctx] = makeCanvas(SCENE_W, SCENE_H);
   const rng = createRng(104729);
 
-  // Far ridge layer 1 (lighter distant blue)
-  ctx.fillStyle = '#1478BE';
-  ctx.beginPath();
-  ctx.moveTo(0, 880);
+  // Far wavy reef silhouette (organic rounded hills matching reference image)
   const ridgeA: [number, number][] = [
-    [0, 520],
-    [220, 470],
-    [430, 540],
-    [680, 415],
-    [880, 455],
-    [1060, 620],
-    [1360, 610],
-    [1560, 460],
-    [1820, 420],
-    [2080, 500],
-    [2400, 450],
+    [0, 560],
+    [220, 480],
+    [460, 540],
+    [680, 440],
+    [910, 520],
+    [1120, 650],
+    [1380, 640],
+    [1600, 505],
+    [1860, 445],
+    [2120, 525],
+    [2400, 470],
   ];
-  for (const [x, y] of ridgeA) ctx.lineTo(x, y);
-  ctx.lineTo(SCENE_W, 920);
-  ctx.closePath();
+  const gA = ctx.createLinearGradient(0, 430, 0, 920);
+  gA.addColorStop(0, 'rgba(30, 146, 214, 0.72)');
+  gA.addColorStop(1, 'rgba(18, 114, 184, 0.88)');
+  ctx.fillStyle = gA;
+  traceSmoothRidge(ctx, ridgeA, 920);
   ctx.fill();
 
-  // Subtle brighter rim lines along distant cliffs (like reference center-left)
-  ctx.strokeStyle = 'rgba(95, 200, 245, 0.45)';
-  ctx.lineWidth = 5;
-  ctx.beginPath();
-  for (let i = 0; i < ridgeA.length; i++) {
-    const [x, y] = ridgeA[i];
-    if (i === 0) ctx.moveTo(x, y);
-    else ctx.lineTo(x, y);
-  }
+  // Bright aqua sunlit rim along distant smooth reef crest
+  ctx.strokeStyle = 'rgba(130, 224, 255, 0.42)';
+  ctx.lineWidth = 6;
+  traceSmoothRidge(ctx, ridgeA);
   ctx.stroke();
 
-  // Far silhouette staghorn & sea fans on left and right horizons
+  // Delicate far silhouette coral fans
   const drawSilhouetteBush = (bx: number, by: number, rad: number, color: string) => {
     ctx.strokeStyle = color;
     ctx.lineWidth = 6;
@@ -768,24 +799,27 @@ function buildFarReefTexture(): Texture {
       drawBranchCoral(ctx, bx + k * 14, by, rad, ang, 7, 3, color, color, rng);
     }
   };
-  drawSilhouetteBush(260, 640, 80, '#0F6EB4');
-  drawSilhouetteBush(540, 690, 72, '#0D63A5');
-  drawSilhouetteBush(1920, 660, 86, '#0F6EB4');
-  drawSilhouetteBush(2160, 630, 92, '#0D63A5');
+  drawSilhouetteBush(260, 655, 84, 'rgba(17, 118, 188, 0.75)');
+  drawSilhouetteBush(560, 705, 74, 'rgba(14, 102, 168, 0.78)');
+  drawSilhouetteBush(1880, 670, 88, 'rgba(17, 118, 188, 0.75)');
+  drawSilhouetteBush(2160, 640, 94, 'rgba(14, 102, 168, 0.78)');
 
-  // Deeper blue-teal closer silhouette ledge
-  ctx.fillStyle = '#0D67A8';
-  ctx.beginPath();
-  ctx.moveTo(0, 920);
-  ctx.lineTo(0, 650);
-  ctx.lineTo(360, 610);
-  ctx.lineTo(740, 675);
-  ctx.lineTo(1180, 660);
-  ctx.lineTo(1620, 680);
-  ctx.lineTo(2040, 615);
-  ctx.lineTo(2400, 645);
-  ctx.lineTo(2400, 920);
-  ctx.closePath();
+  // Closer soft blue-teal wavy reef shelf
+  const ridgeB: [number, number][] = [
+    [0, 665],
+    [320, 605],
+    [680, 685],
+    [1020, 665],
+    [1380, 690],
+    [1740, 645],
+    [2060, 605],
+    [2400, 650],
+  ];
+  const gB = ctx.createLinearGradient(0, 600, 0, 940);
+  gB.addColorStop(0, 'rgba(18, 116, 186, 0.82)');
+  gB.addColorStop(1, 'rgba(12, 92, 156, 0.94)');
+  ctx.fillStyle = gB;
+  traceSmoothRidge(ctx, ridgeB, 940);
   ctx.fill();
 
   return Texture.from(c);
