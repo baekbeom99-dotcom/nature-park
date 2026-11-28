@@ -7,6 +7,7 @@ import {
   Rectangle,
   RopeGeometry,
   Sprite,
+  Texture,
 } from 'pixi.js';
 import type { BiomePlugin, CreatureInstance } from '../../types/world';
 import type { OceanTextures } from '../../biomes/ocean/oceanArtwork';
@@ -64,6 +65,16 @@ interface AnemoneRig {
   baseScaleY: number;
 }
 
+interface SwayPropRig {
+  sprite: Sprite;
+  phase: number;
+  freq: number;
+  rotAmp: number;
+  baseScaleX: number;
+  baseScaleY: number;
+  breatheAmp: number;
+}
+
 interface BubbleSlot {
   particle: Particle;
   active: boolean;
@@ -102,6 +113,12 @@ export class OceanScene {
   private readonly farFishes: FarFishRig[] = [];
   private readonly kelpStrands: KelpStrand[] = [];
   private readonly anemones: AnemoneRig[] = [];
+  private readonly swayingProps: SwayPropRig[] = [];
+  private readonly midPropsLayer: Container;
+  private readonly seabedPropsLayer: Container;
+  private readonly nearPropsLayer: Container;
+  private readonly forePropsLayer: Container;
+  private destroyed = false;
   private readonly bubbleContainer: ParticleContainer;
   private readonly bubblePool: BubbleSlot[] = [];
   private readonly emitters: BubbleEmitter[] = [];
@@ -122,6 +139,10 @@ export class OceanScene {
     this.nearCreatureLayer = new Container();
     this.foodLayer = new Container();
     this.overlayLayer = new Container();
+    this.midPropsLayer = new Container();
+    this.seabedPropsLayer = new Container();
+    this.nearPropsLayer = new Container();
+    this.forePropsLayer = new Container();
 
     // L0: Water gradient background (stretched to 2400x1080 at x=-240)
     const waterSprite = new Sprite(textures.water);
@@ -204,22 +225,24 @@ export class OceanScene {
     }
     this.root.addChild(farReefLayer);
 
-    // L4: Mid-ground reef (central rocky arch + purple/pink branching coral)
+    // L4: Mid-ground reef (central rocky arch + AI mid-ground corals)
     const midReefSprite = new Sprite(textures.midReef);
     midReefSprite.x = BG_X;
     midReefSprite.y = 0;
     this.root.addChild(midReefSprite);
+    this.root.addChild(this.midPropsLayer);
 
     // L5: Far creature layer (schooling fish & distant swimmers behind the seabed/foreground rocks)
     this.root.addChild(this.farCreatureLayer);
 
-    // L6: Sandy lavender seabed with seashells & orange starfish
+    // L6: Sandy lavender seabed with AI seashells & starfish
     const seabedSprite = new Sprite(textures.seabed);
     seabedSprite.x = BG_X;
     seabedSprite.y = 0;
     this.root.addChild(seabedSprite);
+    this.root.addChild(this.seabedPropsLayer);
 
-    // L7: Near reef (left/right foreground coral & rock clusters + anemones + mid-ground swaying kelp)
+    // L7: Near reef (left/right foreground rock clusters + AI corals/anemones + swaying kelp)
     const nearReefLayer = new Container();
     const nearLeftSprite = new Sprite(textures.nearLeft);
     nearLeftSprite.x = BG_X;
@@ -229,6 +252,7 @@ export class OceanScene {
     nearRightSprite.y = 0;
     nearReefLayer.addChild(nearLeftSprite);
     nearReefLayer.addChild(nearRightSprite);
+    nearReefLayer.addChild(this.nearPropsLayer);
 
     // Interactive breathing anemones anchored around the shelter zones
     const anemoneSpots: [number, number, number][] = [
@@ -308,6 +332,7 @@ export class OceanScene {
       foreKelpLayer.addChild(strand.rope);
       this.kelpStrands.push(strand);
     }
+    foreKelpLayer.addChild(this.forePropsLayer);
     this.root.addChild(foreKelpLayer);
 
     // L10: Rising bubbles (Pixi v8 ParticleContainer + preallocated 150 Particle pool)
@@ -392,6 +417,9 @@ export class OceanScene {
 
     // L12: Overlay layer for selection rings, debug gizmos, or ripples
     this.root.addChild(this.overlayLayer);
+
+    // Upgrade reef props (corals, anemones, seaweed, shells, starfish) to AI kawaii PNGs
+    void this.loadHighResProps();
   }
 
   private createKelpStrand(
@@ -542,6 +570,19 @@ export class OceanScene {
       an.sprite.rotation = Math.sin(timeSec * 1.2 + an.phase) * 0.04;
     }
 
+    // AI kawaii corals, seaweed & anemones gentle underwater sway
+    for (let i = 0; i < this.swayingProps.length; i++) {
+      const p = this.swayingProps[i];
+      const w = Math.sin(timeSec * p.freq + p.phase);
+      p.sprite.rotation = w * p.rotAmp;
+      if (p.breatheAmp > 0) {
+        p.sprite.scale.set(
+          p.baseScaleX * (1 + w * p.breatheAmp),
+          p.baseScaleY * (1 - w * p.breatheAmp * 0.75),
+        );
+      }
+    }
+
     // L7 & L9: Kelp proximity spring impulses + vertex updates (throttled to 15Hz at quality 0)
     for (let i = 0; i < this.kelpStrands.length; i++) {
       const strand = this.kelpStrands[i];
@@ -620,7 +661,119 @@ export class OceanScene {
     }
   }
 
+  private async loadHighResProps(): Promise<void> {
+    if (typeof Image === 'undefined') return;
+    const base = import.meta.env.BASE_URL ?? '/';
+    const keys = [
+      'anemone-orange',
+      'anemone-pink',
+      'kelp-tall',
+      'coral-orange',
+      'coral-purple',
+      'tube-coral',
+      'starfish',
+      'shell-clam',
+      'shell-spiral',
+    ] as const;
+
+    const loadTex = (key: string): Promise<[string, Texture] | null> =>
+      new Promise((resolve) => {
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = () => resolve([key, Texture.from(img)]);
+        img.onerror = () => resolve(null);
+        img.src = `${base}assets/props/${key}.png`;
+      });
+
+    const loaded = await Promise.all(keys.map(loadTex));
+    if (this.destroyed) return;
+
+    const map = new Map<string, Texture>();
+    for (const item of loaded) {
+      if (item) map.set(item[0], item[1]);
+    }
+    if (map.size === 0) return;
+
+    const place = (
+      layer: Container,
+      key: string,
+      x: number,
+      y: number,
+      targetH: number,
+      anchorY = 0.92,
+      flipX = false,
+      sway?: { freq: number; rotAmp: number; breatheAmp?: number; phase?: number },
+    ) => {
+      const tex = map.get(key);
+      if (!tex || tex.height <= 0) return;
+      const sp = new Sprite(tex);
+      sp.anchor.set(0.5, anchorY);
+      sp.x = x;
+      sp.y = y;
+      const sc = targetH / tex.height;
+      const sx = flipX ? -sc : sc;
+      sp.scale.set(sx, sc);
+      layer.addChild(sp);
+      if (sway) {
+        this.swayingProps.push({
+          sprite: sp,
+          phase: sway.phase ?? x * 0.01,
+          freq: sway.freq,
+          rotAmp: sway.rotAmp,
+          baseScaleX: sx,
+          baseScaleY: sc,
+          breatheAmp: sway.breatheAmp ?? 0,
+        });
+      }
+    };
+
+    // Upgrade interactive breathing anemones in place with AI orange anemone
+    const orangeAnemoneTex = map.get('anemone-orange');
+    if (orangeAnemoneTex && orangeAnemoneTex.height > 0) {
+      for (const an of this.anemones) {
+        an.sprite.texture = orangeAnemoneTex;
+        const targetH = an.baseScaleY * 185;
+        const sc = targetH / orangeAnemoneTex.height;
+        an.baseScaleX = sc;
+        an.baseScaleY = sc;
+        an.sprite.scale.set(sc, sc);
+      }
+    }
+
+    // L4 mid-ground: dreamy purple branching corals & right-of-arch seaweed
+    place(this.midPropsLayer, 'coral-purple', 1530, 795, 290, 0.94, false, { freq: 0.9, rotAmp: 0.028 });
+    place(this.midPropsLayer, 'coral-purple', 1625, 815, 220, 0.94, true, { freq: 1.05, rotAmp: 0.032, phase: 1.4 });
+    place(this.midPropsLayer, 'tube-coral', 1565, 825, 130, 0.92, false, { freq: 1.1, rotAmp: 0.02 });
+    place(this.midPropsLayer, 'kelp-tall', 1320, 865, 240, 0.95, false, { freq: 1.35, rotAmp: 0.055, breatheAmp: 0.02 });
+
+    // L6 seabed: cute kawaii starfish & seashells on open lavender sand
+    place(this.seabedPropsLayer, 'starfish', 415, 965, 86, 0.65, false);
+    place(this.seabedPropsLayer, 'starfish', 1105, 938, 66, 0.65, true);
+    place(this.seabedPropsLayer, 'shell-spiral', 790, 985, 96, 0.72, false);
+    place(this.seabedPropsLayer, 'shell-clam', 1460, 995, 118, 0.75, false);
+
+    // L7 near reef: left coral tree, tube coral, pink anemones & right cliff anemones
+    place(this.nearPropsLayer, 'coral-orange', 285, 565, 310, 0.94, false, { freq: 0.85, rotAmp: 0.026 });
+    place(this.nearPropsLayer, 'tube-coral', 445, 650, 132, 0.92, false, { freq: 1.0, rotAmp: 0.02 });
+    place(this.nearPropsLayer, 'anemone-pink', 180, 710, 145, 0.88, false, { freq: 1.6, rotAmp: 0.03, breatheAmp: 0.04 });
+    place(this.nearPropsLayer, 'anemone-pink', 595, 835, 165, 0.88, true, { freq: 1.75, rotAmp: 0.035, breatheAmp: 0.045 });
+    place(this.nearPropsLayer, 'anemone-orange', 1845, 610, 175, 0.88, true, { freq: 1.7, rotAmp: 0.035, breatheAmp: 0.04 });
+    place(this.nearPropsLayer, 'anemone-pink', 1755, 825, 150, 0.88, false, { freq: 1.65, rotAmp: 0.03, breatheAmp: 0.04 });
+
+    // Replace procedural flat kelp ropes with lush AI swaying kelp tufts
+    if (map.has('kelp-tall')) {
+      for (const strand of this.kelpStrands) {
+        strand.rope.visible = false;
+      }
+      place(this.nearPropsLayer, 'kelp-tall', 140, 885, 255, 0.95, false, { freq: 1.25, rotAmp: 0.06, breatheAmp: 0.025 });
+      place(this.nearPropsLayer, 'kelp-tall', 210, 895, 210, 0.95, true, { freq: 1.4, rotAmp: 0.065, breatheAmp: 0.02, phase: 1.1 });
+      place(this.forePropsLayer, 'kelp-tall', 65, 1045, 265, 0.95, false, { freq: 1.3, rotAmp: 0.07, breatheAmp: 0.025, phase: 2.0 });
+      place(this.forePropsLayer, 'kelp-tall', 1855, 1045, 255, 0.95, true, { freq: 1.35, rotAmp: 0.07, breatheAmp: 0.025, phase: 0.7 });
+    }
+  }
+
   destroy(): void {
+    this.destroyed = true;
     this.root.destroy({ children: true });
   }
 }

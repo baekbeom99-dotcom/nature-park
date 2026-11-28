@@ -182,132 +182,6 @@ function drawBranchCoral(
   }
 }
 
-function drawTubeCluster(
-  ctx: CanvasRenderingContext2D,
-  cx: number,
-  cy: number,
-  count: number,
-  scale = 1,
-): void {
-  for (let i = 0; i < count; i++) {
-    const t = i - (count - 1) * 0.5;
-    const tx = cx + t * 22 * scale;
-    const ty = cy + Math.abs(t) * 4 * scale;
-    const h = (70 - Math.abs(t) * 8) * scale;
-    const wTop = 22 * scale;
-    const wBot = 14 * scale;
-    const tilt = t * 4 * scale;
-
-    ctx.save();
-    const g = ctx.createLinearGradient(tx - wTop, ty - h, tx + wTop, ty);
-    g.addColorStop(0, '#FFB347');
-    g.addColorStop(0.5, '#F47621');
-    g.addColorStop(1, '#B63D10');
-    ctx.fillStyle = g;
-    ctx.strokeStyle = '#6E2208';
-    ctx.lineWidth = 2.5;
-
-    ctx.beginPath();
-    ctx.moveTo(tx - wBot * 0.5, ty);
-    ctx.quadraticCurveTo(tx + tilt * 0.4 - wTop * 0.55, ty - h * 0.5, tx + tilt - wTop * 0.5, ty - h);
-    ctx.lineTo(tx + tilt + wTop * 0.5, ty - h);
-    ctx.quadraticCurveTo(tx + tilt * 0.4 + wTop * 0.55, ty - h * 0.5, tx + wBot * 0.5, ty);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-
-    // Rim + dark orifice
-    ctx.fillStyle = '#FFD17A';
-    ctx.beginPath();
-    ctx.ellipse(tx + tilt, ty - h, wTop * 0.52, 6.5 * scale, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = '#5B1A06';
-    ctx.beginPath();
-    ctx.ellipse(tx + tilt, ty - h, wTop * 0.32, 3.6 * scale, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-  }
-}
-
-function drawBlueClams(ctx: CanvasRenderingContext2D, cx: number, cy: number): void {
-  const pods: [number, number, number, number][] = [
-    [-40, -35, 52, -0.2],
-    [-80, 12, 56, -0.35],
-    [6, 15, 58, 0.2],
-  ];
-  for (const [dx, dy, r, rot] of pods) {
-    ctx.save();
-    ctx.translate(cx + dx, cy + dy);
-    ctx.rotate(rot);
-    const g = ctx.createRadialGradient(-r * 0.25, -r * 0.25, 4, 0, 0, r);
-    g.addColorStop(0, '#7AB8FF');
-    g.addColorStop(0.55, '#3E72D6');
-    g.addColorStop(1, '#233F8C');
-    ctx.fillStyle = g;
-    ctx.strokeStyle = '#182A60';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(0, r * 0.72);
-    ctx.bezierCurveTo(-r * 0.95, r * 0.55, -r * 0.9, -r * 0.65, 0, -r * 0.85);
-    ctx.bezierCurveTo(r * 0.9, -r * 0.65, r * 0.95, r * 0.55, 0, r * 0.72);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-
-    // Ribs
-    ctx.strokeStyle = 'rgba(180,225,255,0.55)';
-    ctx.lineWidth = 2.4;
-    for (let k = -2; k <= 2; k++) {
-      ctx.beginPath();
-      ctx.moveTo(0, r * 0.62);
-      ctx.quadraticCurveTo(k * r * 0.34, 0, k * r * 0.22, -r * 0.74);
-      ctx.stroke();
-    }
-    ctx.restore();
-  }
-}
-
-function drawPinkFingerCoral(
-  ctx: CanvasRenderingContext2D,
-  cx: number,
-  cy: number,
-  scale = 1,
-): void {
-  const lobes: [number, number, number, number][] = [
-    [-68, -22, 22, -0.58],
-    [-40, -54, 24, -0.32],
-    [-10, -70, 26, -0.06],
-    [22, -64, 25, 0.22],
-    [52, -40, 23, 0.48],
-    [72, -12, 20, 0.72],
-  ];
-  for (const [dx, dy, rad, ang] of lobes) {
-    ctx.save();
-    ctx.translate(cx + dx * scale, cy + dy * scale);
-    ctx.rotate(ang);
-    const rx = rad * 0.65 * scale;
-    const ry = rad * 1.65 * scale;
-    const g = ctx.createLinearGradient(-rx, -ry, rx, ry);
-    g.addColorStop(0, '#FFD0F8');
-    g.addColorStop(0.5, '#E574DC');
-    g.addColorStop(1, '#9E38A8');
-    ctx.fillStyle = g;
-    ctx.strokeStyle = '#681E73';
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.fillStyle = 'rgba(255,255,255,0.45)';
-    ctx.beginPath();
-    ctx.ellipse(-rx * 0.28, -ry * 0.25, rx * 0.22, ry * 0.45, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-  }
-}
-
 function drawAnemonePainting(
   ctx: CanvasRenderingContext2D,
   cx: number,
@@ -364,236 +238,6 @@ function drawAnemonePainting(
     ctx.beginPath();
     ctx.arc(tipX, tipY, 4.2 * scale, 0, Math.PI * 2);
     ctx.fill();
-  }
-  ctx.restore();
-}
-
-function drawStarfish(
-  ctx: CanvasRenderingContext2D,
-  cx: number,
-  cy: number,
-  rOuter: number,
-  rot = -0.2,
-): void {
-  ctx.save();
-  ctx.translate(cx, cy);
-  ctx.rotate(rot);
-  ctx.scale(1, 0.64); // perspective flatten on sand
-
-  // Contact shadow on sand
-  ctx.fillStyle = 'rgba(72, 42, 92, 0.3)';
-  ctx.beginPath();
-  ctx.ellipse(4, 14, rOuter * 0.92, rOuter * 0.72, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  const g = ctx.createRadialGradient(-6, -8, 4, 0, 0, rOuter);
-  g.addColorStop(0, '#FFD166');
-  g.addColorStop(0.45, '#FA7823');
-  g.addColorStop(1, '#B33508');
-  ctx.fillStyle = g;
-  ctx.strokeStyle = '#6D1E03';
-  ctx.lineWidth = 3;
-
-  const arms = 5;
-  const rInner = rOuter * 0.36;
-  ctx.beginPath();
-  for (let i = 0; i < arms; i++) {
-    const aTip = (i * 2 * Math.PI) / arms - Math.PI * 0.5;
-    const aPrev = aTip - Math.PI / arms;
-    const aNext = aTip + Math.PI / arms;
-    const ix1 = Math.cos(aPrev) * rInner;
-    const iy1 = Math.sin(aPrev) * rInner;
-    const tx = Math.cos(aTip) * rOuter;
-    const ty = Math.sin(aTip) * rOuter;
-    const ix2 = Math.cos(aNext) * rInner;
-    const iy2 = Math.sin(aNext) * rInner;
-    if (i === 0) ctx.moveTo(ix1, iy1);
-    ctx.quadraticCurveTo(tx * 1.04, ty * 1.04, ix2, iy2);
-  }
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-
-  // Raised arm ridge lines & bead bumps
-  for (let a = 0; a < arms; a++) {
-    const ang = (a * 2 * Math.PI) / arms - Math.PI * 0.5;
-    ctx.strokeStyle = 'rgba(255, 224, 150, 0.45)';
-    ctx.lineWidth = 2.4;
-    ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.lineTo(Math.cos(ang) * rOuter * 0.78, Math.sin(ang) * rOuter * 0.78);
-    ctx.stroke();
-
-    ctx.fillStyle = '#FFE8A8';
-    for (let s = 0.22; s <= 0.72; s += 0.22) {
-      ctx.beginPath();
-      ctx.arc(Math.cos(ang) * rOuter * s, Math.sin(ang) * rOuter * s, 2.8, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
-  ctx.fillStyle = '#FFF0BE';
-  ctx.beginPath();
-  ctx.arc(0, 0, 4.2, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-}
-
-function drawSpiralShell(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number): void {
-  ctx.save();
-  ctx.translate(cx, cy);
-
-  // Soft shadow on sand
-  ctx.fillStyle = 'rgba(72, 42, 92, 0.32)';
-  ctx.beginPath();
-  ctx.ellipse(6, r * 0.68, r * 1.12, r * 0.34, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  const g = ctx.createRadialGradient(-r * 0.25, -r * 0.28, 4, 0, 0, r * 1.15);
-  g.addColorStop(0, '#FFF1B8');
-  g.addColorStop(0.45, '#E8A83E');
-  g.addColorStop(0.85, '#B46918');
-  g.addColorStop(1, '#7A400A');
-  ctx.fillStyle = g;
-  ctx.strokeStyle = '#522A05';
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.ellipse(0, 0, r * 1.12, r * 0.9, -0.14, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-
-  // Outer ribbing bands
-  ctx.strokeStyle = 'rgba(102, 52, 8, 0.6)';
-  ctx.lineWidth = 2.4;
-  for (let i = -2; i <= 2; i++) {
-    ctx.beginPath();
-    ctx.arc(i * r * 0.14, 0, r * (0.8 - Math.abs(i) * 0.1), -0.95, 1.15);
-    ctx.stroke();
-  }
-
-  // Distinct nautilus spiral whorl on the left-center face
-  ctx.strokeStyle = '#5A2D06';
-  ctx.lineWidth = 2.8;
-  ctx.beginPath();
-  for (let t = 0; t < Math.PI * 4.2; t += 0.22) {
-    const sr = (t / (Math.PI * 4.2)) * r * 0.64;
-    const sx = -r * 0.16 + Math.cos(t) * sr;
-    const sy = r * 0.04 + Math.sin(t) * sr * 0.88;
-    if (t === 0) ctx.moveTo(sx, sy);
-    else ctx.lineTo(sx, sy);
-  }
-  ctx.stroke();
-
-  // Specular highlight
-  ctx.fillStyle = 'rgba(255, 252, 232, 0.55)';
-  ctx.beginPath();
-  ctx.ellipse(-r * 0.25, -r * 0.42, r * 0.34, r * 0.14, -0.25, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-}
-
-function drawScallopShell(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number): void {
-  ctx.save();
-  ctx.translate(cx, cy);
-
-  // Soft shadow on sand
-  ctx.fillStyle = 'rgba(72, 42, 92, 0.3)';
-  ctx.beginPath();
-  ctx.ellipse(4, r * 0.56, r * 1.24, r * 0.34, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  const g = ctx.createLinearGradient(-r, -r * 0.6, r, r * 0.6);
-  g.addColorStop(0, '#FFF0B0');
-  g.addColorStop(0.5, '#E0A340');
-  g.addColorStop(1, '#8C5412');
-  ctx.fillStyle = g;
-  ctx.strokeStyle = '#583207';
-  ctx.lineWidth = 2.8;
-
-  // Fan-shaped scalloped edge
-  ctx.beginPath();
-  ctx.moveTo(-r * 0.95, r * 0.32);
-  const flutes = 7;
-  for (let i = 0; i < flutes; i++) {
-    const a1 = -Math.PI * 0.82 + (i / flutes) * Math.PI * 0.98;
-    const a2 = -Math.PI * 0.82 + ((i + 1) / flutes) * Math.PI * 0.98;
-    const am = (a1 + a2) * 0.5;
-    const x1 = Math.cos(a1) * r * 1.15;
-    const y1 = Math.sin(a1) * r * 0.78 + r * 0.1;
-    const xm = Math.cos(am) * r * 1.28;
-    const ym = Math.sin(am) * r * 0.88 + r * 0.1;
-    const x2 = Math.cos(a2) * r * 1.15;
-    const y2 = Math.sin(a2) * r * 0.78 + r * 0.1;
-    if (i === 0) ctx.lineTo(x1, y1);
-    ctx.quadraticCurveTo(xm, ym, x2, y2);
-  }
-  ctx.quadraticCurveTo(0, r * 0.76, -r * 0.95, r * 0.32);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-
-  // Radiating ribs with alternating highlight strokes
-  for (let k = -3; k <= 3; k++) {
-    const ang = -Math.PI * 0.35 + k * 0.24;
-    const ex = Math.cos(ang) * r * 1.12;
-    const ey = Math.sin(ang) * r * 0.74 + r * 0.08;
-    ctx.strokeStyle = 'rgba(92, 50, 8, 0.75)';
-    ctx.lineWidth = 2.4;
-    ctx.beginPath();
-    ctx.moveTo(-r * 0.75, r * 0.28);
-    ctx.quadraticCurveTo((ex - r * 0.75) * 0.5, ey * 0.75 - r * 0.12, ex, ey);
-    ctx.stroke();
-
-    ctx.strokeStyle = 'rgba(255, 248, 210, 0.45)';
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.moveTo(-r * 0.68, r * 0.22);
-    ctx.quadraticCurveTo((ex - r * 0.68) * 0.5, ey * 0.75 - r * 0.18, ex * 0.94, ey - 3);
-    ctx.stroke();
-  }
-  ctx.restore();
-}
-
-function drawPurpleConch(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number): void {
-  ctx.save();
-  ctx.translate(cx, cy);
-  ctx.rotate(0.18);
-
-  ctx.fillStyle = 'rgba(72, 42, 92, 0.28)';
-  ctx.beginPath();
-  ctx.ellipse(2, r * 0.52, r * 1.15, r * 0.32, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  const g = ctx.createLinearGradient(-r, -r * 0.6, r, r * 0.5);
-  g.addColorStop(0, '#F7C6FF');
-  g.addColorStop(0.55, '#C47CE0');
-  g.addColorStop(1, '#7D41A6');
-  ctx.fillStyle = g;
-  ctx.strokeStyle = '#4B226B';
-  ctx.lineWidth = 2.6;
-
-  ctx.beginPath();
-  ctx.moveTo(-r * 1.15, 0);
-  ctx.quadraticCurveTo(-r * 0.4, -r * 0.82, r * 0.55, -r * 0.52);
-  ctx.quadraticCurveTo(r * 1.18, -r * 0.1, r * 0.62, r * 0.58);
-  ctx.quadraticCurveTo(-r * 0.35, r * 0.74, -r * 1.15, 0);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-
-  // Inner rosy opening
-  ctx.fillStyle = '#FF9FD6';
-  ctx.beginPath();
-  ctx.ellipse(r * 0.36, r * 0.08, r * 0.38, r * 0.24, 0.3, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-
-  // Spiral ridges
-  ctx.strokeStyle = 'rgba(75, 34, 107, 0.6)';
-  ctx.lineWidth = 2;
-  for (let i = -2; i <= 0; i++) {
-    ctx.beginPath();
-    ctx.arc(i * r * 0.28, 0, r * (0.48 + i * 0.08), -1.1, 1.1);
-    ctx.stroke();
   }
   ctx.restore();
 }
@@ -852,14 +496,6 @@ function buildFarFishTexture(): Texture {
 
 function buildMidReefTexture(): Texture {
   const [c, ctx] = makeCanvas(SCENE_W, SCENE_H);
-  const rng = createRng(20261128);
-
-  // Tall violet/pink branching sea fan on the right-center background (reference image!)
-  drawBranchCoral(ctx, 1740, 760, 105, -Math.PI * 0.52, 13, 4, '#9B6EE8', '#EB8AE5', rng);
-  drawBranchCoral(ctx, 1820, 775, 92, -Math.PI * 0.42, 11, 4, '#9B6EE8', '#F29CEB', rng);
-
-  // Yellow-gold candelabra sponge / coral in front of the purple bush
-  drawBranchCoral(ctx, 1775, 815, 72, -Math.PI * 0.5, 11, 3, '#F4A23A', '#FFE37A', rng);
 
   // Central rocky arch (signature landmark in the reference image)
   ctx.save();
@@ -896,29 +532,6 @@ function buildMidReefTexture(): Texture {
   ctx.beginPath();
   ctx.ellipse(965, 715, 55, 16, -0.35, 0, Math.PI * 2);
   ctx.fill();
-  ctx.restore();
-
-  // Green pleated lettuce/sponge coral tucked to the right of the arch
-  ctx.save();
-  for (let i = 0; i < 4; i++) {
-    const lx = 1480 + i * 38;
-    const ly = 825 + (i % 2) * 10;
-    const rx = 44;
-    const ry = 65 - i * 6;
-    const gg = ctx.createLinearGradient(lx, ly - ry, lx, ly + 20);
-    gg.addColorStop(0, '#4EE39B');
-    gg.addColorStop(0.55, '#16AC6E');
-    gg.addColorStop(1, '#0B6843');
-    ctx.fillStyle = gg;
-    ctx.strokeStyle = '#07492E';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(lx - rx, ly + 25);
-    ctx.bezierCurveTo(lx - rx * 1.1, ly - ry, lx + rx * 1.1, ly - ry, lx + rx, ly + 25);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-  }
   ctx.restore();
 
   return Texture.from(c);
@@ -977,7 +590,7 @@ function buildSeabedTexture(): Texture {
   drawPebbleCluster(ctx, 1465, 950, 303, 5);
   drawPebbleCluster(ctx, 2050, 1010, 404, 4);
 
-  // Foreground scattered rocks, orange starfish, spiral, scallop & purple conch shells
+  // Foreground scattered rocks (starfish & shells are now rendered as AI kawaii props in OceanScene)
   drawRockMound(
     ctx,
     [
@@ -991,11 +604,6 @@ function buildSeabedTexture(): Texture {
     '#9F7A8A',
     '#573C49',
   );
-  drawStarfish(ctx, 485, 920, 58, -0.22);
-  drawStarfish(ctx, 1345, 935, 32, 0.45);
-  drawSpiralShell(ctx, 935, 960, 54);
-  drawScallopShell(ctx, 1690, 1018, 62);
-  drawPurpleConch(ctx, 2095, 995, 44);
 
   drawRockMound(
     ctx,
@@ -1015,13 +623,8 @@ function buildSeabedTexture(): Texture {
 
 function buildNearLeftTexture(): Texture {
   const [c, ctx] = makeCanvas(SCENE_W, SCENE_H);
-  const rng = createRng(991122);
 
-  // Tall orange-red staghorn coral tree behind the left rock mound
-  drawBranchCoral(ctx, 510, 545, 118, -Math.PI * 0.55, 16, 4, '#FF5126', '#FF9333', rng);
-  drawBranchCoral(ctx, 545, 555, 104, -Math.PI * 0.38, 14, 4, '#FF471F', '#FFA13B', rng);
-
-  // Main left rocky terrace
+  // Main left rocky terrace (corals, tube clusters & anemones rendered as AI props in OceanScene)
   drawRockMound(
     ctx,
     [
@@ -1039,14 +642,7 @@ function buildNearLeftTexture(): Texture {
     '#593B38',
   );
 
-  // Blue grooved clams on the left ledge
-  drawBlueClams(ctx, 415, 670);
-
-  // Orange tube coral cluster on middle-left shelf
-  drawTubeCluster(ctx, 685, 635, 5, 1.0);
-
-  // Pink/violet finger coral & front brown rock
-  drawPinkFingerCoral(ctx, 845, 830, 1.15);
+  // Front brown rock
   drawRockMound(
     ctx,
     [
@@ -1084,12 +680,7 @@ function buildNearRightTexture(): Texture {
     '#472E33',
   );
 
-  // Trio of glowing orange sea anemones perched on the right cliff
-  drawAnemonePainting(ctx, 2145, 585, 1.05, 'orange');
-  drawAnemonePainting(ctx, 2005, 690, 0.92, 'orange');
-  drawAnemonePainting(ctx, 2140, 775, 0.88, 'orange');
-
-  // Lower right flat rock + golden ruffles + pink shells
+  // Lower right flat rock
   drawRockMound(
     ctx,
     [
@@ -1103,28 +694,6 @@ function buildNearRightTexture(): Texture {
     '#B18A7D',
     '#593E38',
   );
-
-  drawPinkFingerCoral(ctx, 1985, 815, 0.72);
-
-  // Golden wavy sponge leaf on far right bottom rock
-  ctx.save();
-  const wg = ctx.createLinearGradient(1980, 770, 2240, 940);
-  wg.addColorStop(0, '#FFE48F');
-  wg.addColorStop(0.6, '#E2A34B');
-  wg.addColorStop(1, '#9A621E');
-  ctx.fillStyle = wg;
-  ctx.strokeStyle = '#633C0D';
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.moveTo(2075, 920);
-  ctx.quadraticCurveTo(1945, 855, 1995, 795);
-  ctx.quadraticCurveTo(2050, 825, 2065, 765);
-  ctx.quadraticCurveTo(2125, 810, 2185, 760);
-  ctx.quadraticCurveTo(2265, 800, 2155, 920);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-  ctx.restore();
 
   drawRockMound(
     ctx,
