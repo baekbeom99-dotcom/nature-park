@@ -68,7 +68,7 @@ describe('ObservationHUD', () => {
 
   it('팔레트에서 생물/무리 스폰', () => {
     const world = setup();
-    fireEvent.click(screen.getByText(/생물 팔레트/));
+    fireEvent.click(screen.getByText(/생물 추가/));
     fireEvent.click(screen.getByLabelText('블루탱 넣기'));
     let cmd = world.enqueue.mock.calls[0][0];
     expect(cmd.type).toBe('SPAWN_CREATURES');
@@ -84,7 +84,7 @@ describe('ObservationHUD', () => {
 
   it('무리 스텝퍼는 5~25로 제한', () => {
     setup();
-    fireEvent.click(screen.getByText(/생물 팔레트/));
+    fireEvent.click(screen.getByText(/생물 추가/));
     fireEvent.click(screen.getByRole('tab', { name: '무리' }));
     for (let i = 0; i < 30; i++) fireEvent.click(screen.getByLabelText('청줄돔 늘리기'));
     expect(screen.getByLabelText('청줄돔 마리 수')).toHaveTextContent('25');

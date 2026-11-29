@@ -246,7 +246,7 @@ export function ObservationHUD({
                 🍤 먹이 주기
               </button>
               <button aria-pressed={paletteOpen} onClick={() => useUiStore.getState().togglePalette()}>
-                🐠 생물 팔레트
+                🐠 생물 추가
               </button>
               <button onClick={() => { setClearMenu((v) => !v); setMoreMenuOpen(false); }}>🧹 화면 정리</button>
             </div>

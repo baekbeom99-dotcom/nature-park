@@ -1,4 +1,4 @@
-import type { DataConnection, Peer } from 'peerjs';
+import type { MqttClient } from 'mqtt';
 import type {
   BiomeId,
   CreatureRecord,
@@ -13,8 +13,19 @@ function isStaticGitHubPages(): boolean {
   return window.location.hostname.endsWith('.github.io');
 }
 
-function makeHostPeerId(roomId: string): string {
-  return `np-room-bb99-${roomId.replace(/[^A-Z0-9]/gi, '').toUpperCase()}`;
+function isTestEnv(): boolean {
+  try {
+    return import.meta.env?.MODE === 'test';
+  } catch {
+    return false;
+  }
+}
+
+const MQTT_BROKER_URL = 'wss://broker.emqx.io:8084/mqtt';
+
+function makeRoomTopic(roomId: string): string {
+  const clean = roomId.replace(/[^A-Z0-9]/gi, '').toUpperCase();
+  return `nature-park/bb99/room/${clean}`;
 }
 
 export type ClassroomRole = 'host' | 'student';
@@ -98,9 +109,12 @@ function makeDeviceId(): string {
 }
 
 /**
- * Offline-First Decorator around `LocalCreatureRepository` enabling multi-tab / classroom
- * real-time submission sync over `BroadcastChannel('nature-park-room-${roomId}')` with
- * idempotent deduplication by `record.id`.
+ * Offline-First Decorator around `LocalCreatureRepository` enabling real-time
+ * cross-device classroom submission sync via:
+ * 1. MQTT over WSS (`wss://broker.emqx.io:8084/mqtt`) — works across ANY network (Wi-Fi <-> LTE/5G) on GitHub Pages!
+ * 2. `BroadcastChannel` — instant same-device multi-tab sync.
+ * 3. LAN HTTP/SSE relay (`/api/classroom/*`) — when served by local Vite dev server.
+ * All incoming submissions are idempotently deduplicated by `record.id`.
  */
 export class ClassroomSyncRepository implements CreatureRepository {
   private readonly localRepo: LocalCreatureRepository;
@@ -114,12 +128,11 @@ export class ClassroomSyncRepository implements CreatureRepository {
   private eventSource: EventSource | null = null;
   private ssePeerCount = 0;
 
-  // WebRTC P2P (PeerJS) transport — works across ANY two devices on static GitHub Pages!
-  private peer: Peer | null = null;
-  private hostConn: DataConnection | null = null;
-  private readonly peerConns = new Map<string, DataConnection>();
-  private readonly pendingOutbound: WireMessage[] = [];
-  private peerRetryTimer: ReturnType<typeof setTimeout> | null = null;
+  // MQTT over WSS transport — pure TCP/TLS WebSocket works through every NAT & firewall!
+  private mqttClient: MqttClient | null = null;
+  private mqttTopic: string | null = null;
+  private mqttConnected = false;
+  private readonly pendingMqttOutbound: WireMessage[] = [];
 
   private readonly connectedPeers = new Set<string>();
   private readonly seenCreatureIds = new Set<string>();
@@ -163,20 +176,14 @@ export class ClassroomSyncRepository implements CreatureRepository {
   }
 
   getConnectedPeers(): number {
-    const rtcCount =
-      this.role === 'host'
-        ? this.peerConns.size
-        : this.hostConn?.open
-          ? 1
-          : 0;
-    return Math.max(this.connectedPeers.size, this.ssePeerCount, rtcCount);
+    return Math.max(this.connectedPeers.size, this.ssePeerCount);
   }
 
   connect(roomId: string, role: ClassroomRole): void {
     const normalized = roomId.trim().toUpperCase();
     if (!normalized) return;
 
-    if (this.channel || this.eventSource || this.peer) {
+    if (this.channel || this.eventSource || this.mqttClient) {
       this.disconnect();
     }
 
@@ -243,156 +250,86 @@ export class ClassroomSyncRepository implements CreatureRepository {
       }
     }
 
-    // 2. Connect via WebRTC P2P (PeerJS) so cross-device sync works on GitHub Pages AND any network!
-    if (typeof window !== 'undefined' && typeof RTCPeerConnection !== 'undefined') {
-      void this.initPeerTransport(normalized, role);
+    // 2. Connect via MQTT over WSS (works across ANY Wi-Fi / LTE / 5G devices on GitHub Pages!)
+    if (typeof window !== 'undefined' && typeof WebSocket !== 'undefined' && !isTestEnv()) {
+      void this.initMqttTransport(normalized, role);
     }
   }
 
-  private async initPeerTransport(roomId: string, role: ClassroomRole): Promise<void> {
+  private async initMqttTransport(roomId: string, role: ClassroomRole): Promise<void> {
     try {
-      const { Peer: PeerCtor } = await import('peerjs');
-      // Abort if disconnected or room changed while dynamic import loaded
+      const mqttModule = await import('mqtt');
+      const mqtt = mqttModule.default ?? mqttModule;
       if (this.roomId !== roomId || this.role !== role) return;
 
-      const hostPeerId = makeHostPeerId(roomId);
-      const peer = role === 'host' ? new PeerCtor(hostPeerId, { debug: 0 }) : new PeerCtor({ debug: 0 });
-      this.peer = peer;
+      const topic = makeRoomTopic(roomId);
+      const client = mqtt.connect(MQTT_BROKER_URL, {
+        clientId: `np_${this.deviceId.replace(/[^a-zA-Z0-9]/g, '').slice(0, 14)}_${Math.random().toString(36).slice(2, 6)}`,
+        clean: true,
+        reconnectPeriod: 2500,
+        connectTimeout: 10000,
+      });
 
-      peer.on('disconnected', () => {
-        if (this.roomId === roomId && !peer.destroyed) {
-          try {
-            peer.reconnect();
-          } catch {
-            // ignore reconnect error
-          }
+      this.mqttClient = client;
+      this.mqttTopic = topic;
+
+      client.on('connect', () => {
+        if (this.roomId !== roomId) {
+          client.end(true);
+          return;
+        }
+        this.mqttConnected = true;
+        client.subscribe(topic, { qos: 1 }, () => {
+          this.publishMqtt({
+            type: 'PEER_HELLO',
+            senderId: this.deviceId,
+            role: this.role,
+          });
+          this.flushPendingMqtt();
+        });
+      });
+
+      client.on('message', (_t, payloadBuf) => {
+        try {
+          const text =
+            typeof payloadBuf === 'string' ? payloadBuf : new TextDecoder().decode(payloadBuf);
+          const parsed = JSON.parse(text) as WireMessage;
+          void this.handleWireMessage(parsed);
+        } catch {
+          // ignore malformed JSON frames
         }
       });
 
-      const clearRetry = () => {
-        if (this.peerRetryTimer) {
-          clearTimeout(this.peerRetryTimer);
-          this.peerRetryTimer = null;
-        }
-      };
-
-      const attachConnection = (conn: DataConnection) => {
-        conn.on('open', () => {
-          if (this.roomId !== roomId) {
-            conn.close();
-            return;
-          }
-          if (role === 'host') {
-            this.peerConns.set(conn.peer, conn);
-          } else {
-            this.hostConn = conn;
-            this.flushPendingOutbound();
-          }
-          this.emitPresence();
-        });
-
-        conn.on('data', (data: unknown) => {
-          void this.handleWireMessage(data as WireMessage);
-        });
-
-        const handleClose = () => {
-          if (role === 'host') {
-            this.peerConns.delete(conn.peer);
-          } else if (this.hostConn === conn) {
-            this.hostConn = null;
-            // Auto-reconnect student to host if still in the same room
-            if (this.roomId === roomId && this.peer && !this.peer.destroyed) {
-              clearRetry();
-              this.peerRetryTimer = setTimeout(() => {
-                if (this.roomId === roomId && this.peer && !this.peer.destroyed && !this.hostConn) {
-                  attachConnection(this.peer.connect(hostPeerId, { reliable: true }));
-                }
-              }, 2200);
-            }
-          }
-          this.emitPresence();
-        };
-
-        conn.on('close', handleClose);
-        conn.on('error', handleClose);
-      };
-
-      if (role === 'host') {
-        peer.on('connection', (conn) => attachConnection(conn));
-        peer.on('error', (err) => {
-          const errType = (err as { type?: string })?.type;
-          if (errType === 'unavailable-id' && this.roomId === roomId) {
-            // Previous tab's socket may still be closing on signaling server; retry once cleanly
-            clearRetry();
-            this.peerRetryTimer = setTimeout(() => {
-              if (this.roomId === roomId && this.role === 'host') {
-                this.destroyPeerOnly();
-                void this.initPeerTransport(roomId, 'host');
-              }
-            }, 2500);
-          }
-        });
-      } else {
-        const dialHost = () => {
-          if (this.roomId !== roomId || !this.peer || this.peer.destroyed || this.hostConn?.open) return;
-          attachConnection(this.peer.connect(hostPeerId, { reliable: true }));
-        };
-        peer.on('open', dialHost);
-        peer.on('error', () => {
-          // Host room might not be open yet — quietly retry every 2.5s
-          if (this.roomId === roomId && !this.hostConn?.open) {
-            clearRetry();
-            this.peerRetryTimer = setTimeout(dialHost, 2500);
-          }
-        });
-      }
+      client.on('close', () => {
+        this.mqttConnected = false;
+      });
     } catch {
-      // PeerJS unavailable — BroadcastChannel / LAN relay continue working
+      // MQTT unavailable — BroadcastChannel / LAN relay continue working
     }
   }
 
-  private flushPendingOutbound(): void {
-    if (!this.hostConn?.open || this.pendingOutbound.length === 0) return;
-    while (this.pendingOutbound.length > 0) {
-      const msg = this.pendingOutbound.shift();
-      if (msg) {
-        try {
-          this.hostConn.send(msg);
-        } catch {
-          // ignore send errors
-        }
+  private publishMqtt(msg: WireMessage): void {
+    if (!this.mqttClient || !this.mqttTopic) return;
+    if (!this.mqttConnected) {
+      if (msg.type === 'CREATURE_SUBMITTED') {
+        this.pendingMqttOutbound.push(msg);
+      }
+      return;
+    }
+    try {
+      this.mqttClient.publish(this.mqttTopic, JSON.stringify(msg), { qos: 1 });
+    } catch {
+      if (msg.type === 'CREATURE_SUBMITTED') {
+        this.pendingMqttOutbound.push(msg);
       }
     }
   }
 
-  private destroyPeerOnly(): void {
-    if (this.peerRetryTimer) {
-      clearTimeout(this.peerRetryTimer);
-      this.peerRetryTimer = null;
-    }
-    if (this.hostConn) {
-      try {
-        this.hostConn.close();
-      } catch {
-        // ignore
-      }
-      this.hostConn = null;
-    }
-    for (const conn of this.peerConns.values()) {
-      try {
-        conn.close();
-      } catch {
-        // ignore
-      }
-    }
-    this.peerConns.clear();
-    if (this.peer) {
-      try {
-        this.peer.destroy();
-      } catch {
-        // ignore
-      }
-      this.peer = null;
+  private flushPendingMqtt(): void {
+    if (!this.mqttClient || !this.mqttTopic || !this.mqttConnected) return;
+    while (this.pendingMqttOutbound.length > 0) {
+      const msg = this.pendingMqttOutbound.shift();
+      if (msg) this.publishMqtt(msg);
     }
   }
 
@@ -412,11 +349,29 @@ export class ClassroomSyncRepository implements CreatureRepository {
       this.eventSource.close();
       this.eventSource = null;
     }
-    const hadRtc = this.peerConns.size > 0 || Boolean(this.hostConn?.open);
-    this.destroyPeerOnly();
-    this.pendingOutbound.length = 0;
+    if (this.mqttClient) {
+      if (this.mqttConnected && this.mqttTopic) {
+        try {
+          this.mqttClient.publish(
+            this.mqttTopic,
+            JSON.stringify({ type: 'PEER_BYE', senderId: this.deviceId } satisfies WireMessage),
+          );
+        } catch {
+          // ignore
+        }
+      }
+      try {
+        this.mqttClient.end(true);
+      } catch {
+        // ignore
+      }
+      this.mqttClient = null;
+      this.mqttTopic = null;
+      this.mqttConnected = false;
+    }
+    this.pendingMqttOutbound.length = 0;
     this.roomId = null;
-    const hadPeers = this.connectedPeers.size > 0 || this.ssePeerCount > 0 || hadRtc;
+    const hadPeers = this.connectedPeers.size > 0 || this.ssePeerCount > 0;
     this.connectedPeers.clear();
     this.ssePeerCount = 0;
     if (hadPeers) {
@@ -459,13 +414,16 @@ export class ClassroomSyncRepository implements CreatureRepository {
       const added = !this.connectedPeers.has(msg.senderId);
       this.connectedPeers.add(msg.senderId);
       if (added) this.emitPresence();
+      const ack: WireMessage = {
+        type: 'PEER_ACK',
+        senderId: this.deviceId,
+        role: this.role,
+      };
       if (this.channel) {
-        const ack: WireMessage = {
-          type: 'PEER_ACK',
-          senderId: this.deviceId,
-          role: this.role,
-        };
         this.channel.postMessage(ack);
+      }
+      if (this.mqttConnected) {
+        this.publishMqtt(ack);
       }
       return;
     }
@@ -529,46 +487,27 @@ export class ClassroomSyncRepository implements CreatureRepository {
     this.seenCreatureIds.add(stamped.id);
     const saved = await this.localRepo.save(stamped, blobs);
 
-    if (this.roomId && (this.channel || this.eventSource || this.peer || typeof fetch === 'function')) {
+    if (this.roomId && (this.channel || this.eventSource || this.mqttClient || typeof fetch === 'function')) {
       const textureDataUrl = blobs?.texture ? await blobToDataUrl(blobs.texture) : undefined;
       const thumbDataUrl = blobs?.thumb ? await blobToDataUrl(blobs.thumb) : undefined;
-      const wire: WireMessage = {
-        type: 'CREATURE_SUBMITTED',
-        senderId: this.deviceId,
-        record: saved,
-        textureDataUrl,
-        thumbDataUrl,
-      };
       if (this.channel) {
+        const wire: WireMessage = {
+          type: 'CREATURE_SUBMITTED',
+          senderId: this.deviceId,
+          record: saved,
+          textureDataUrl,
+          thumbDataUrl,
+        };
         this.channel.postMessage(wire);
       }
-      // Send over WebRTC P2P DataChannel (works across ANY devices on GitHub Pages!)
-      const rtcWire: WireMessage = {
-        type: 'CREATURE_SUBMITTED',
-        senderId: this.deviceId,
-        record: saved,
-        textureDataUrl,
-      };
-      if (this.role === 'student') {
-        if (this.hostConn?.open) {
-          try {
-            this.hostConn.send(rtcWire);
-          } catch {
-            this.pendingOutbound.push(rtcWire);
-          }
-        } else if (this.peer) {
-          this.pendingOutbound.push(rtcWire);
-        }
-      } else if (this.peerConns.size > 0) {
-        for (const conn of this.peerConns.values()) {
-          if (conn.open) {
-            try {
-              conn.send(rtcWire);
-            } catch {
-              // ignore individual peer errors
-            }
-          }
-        }
+      // Reliable QoS-1 WebSocket pub/sub across ANY network (Wi-Fi <-> LTE/5G on GitHub Pages!)
+      if (this.mqttClient) {
+        this.publishMqtt({
+          type: 'CREATURE_SUBMITTED',
+          senderId: this.deviceId,
+          record: saved,
+          textureDataUrl,
+        });
       }
       if (
         typeof fetch === 'function' &&
@@ -620,17 +559,26 @@ export class ClassroomSyncRepository implements CreatureRepository {
     record: CreatureRecord,
     blobs?: { texture: Blob; thumb?: Blob },
   ): Promise<void> {
-    if (!this.channel) return;
     this.seenCreatureIds.add(record.id);
     const textureDataUrl = blobs?.texture ? await blobToDataUrl(blobs.texture) : undefined;
     const thumbDataUrl = blobs?.thumb ? await blobToDataUrl(blobs.thumb) : undefined;
-    this.channel.postMessage({
-      type: 'CREATURE_SUBMITTED',
-      senderId: this.deviceId,
-      record,
-      textureDataUrl,
-      thumbDataUrl,
-    } satisfies WireMessage);
+    if (this.channel) {
+      this.channel.postMessage({
+        type: 'CREATURE_SUBMITTED',
+        senderId: this.deviceId,
+        record,
+        textureDataUrl,
+        thumbDataUrl,
+      } satisfies WireMessage);
+    }
+    if (this.mqttClient) {
+      this.publishMqtt({
+        type: 'CREATURE_SUBMITTED',
+        senderId: this.deviceId,
+        record,
+        textureDataUrl,
+      });
+    }
   }
 
   async close(): Promise<void> {
