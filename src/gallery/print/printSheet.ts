@@ -94,8 +94,14 @@ export async function buildPrintableSheetCanvasAsync(templateId: string): Promis
   return composePrintableSheet(meta.id, layers);
 }
 
-export function downloadTemplateSheetPng(templateId: string): void {
-  const canvas = buildPrintableSheetCanvas(templateId);
+export async function downloadTemplateSheetPng(
+  templateId: string,
+  existingCanvas?: HTMLCanvasElement | null,
+): Promise<void> {
+  const canvas =
+    existingCanvas && existingCanvas.width === A4_SHEET_WIDTH && existingCanvas.height === A4_SHEET_HEIGHT
+      ? existingCanvas
+      : await buildPrintableSheetCanvasAsync(templateId);
   const url = canvas.toDataURL('image/png');
   const a = document.createElement('a');
   a.href = url;
@@ -105,8 +111,14 @@ export function downloadTemplateSheetPng(templateId: string): void {
   document.body.removeChild(a);
 }
 
-export function printTemplateSheet(templateId: string): void {
-  const canvas = buildPrintableSheetCanvas(templateId);
+export async function printTemplateSheet(
+  templateId: string,
+  existingCanvas?: HTMLCanvasElement | null,
+): Promise<void> {
+  const canvas =
+    existingCanvas && existingCanvas.width === A4_SHEET_WIDTH && existingCanvas.height === A4_SHEET_HEIGHT
+      ? existingCanvas
+      : await buildPrintableSheetCanvasAsync(templateId);
   const dataUrl = canvas.toDataURL('image/png');
 
   const iframe = document.createElement('iframe');

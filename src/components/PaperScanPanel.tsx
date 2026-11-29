@@ -342,7 +342,7 @@ export function PaperScanPanel({ mode, biomeId, onBack, onSubmit }: PaperScanPan
           <button
             type="button"
             className="np-pscan-primary"
-            onClick={() => printTemplateSheet(selectedTemplateId)}
+            onClick={() => void printTemplateSheet(selectedTemplateId, printPreviewRef.current)}
             aria-label="A4 인쇄하기"
           >
             🖨️ A4 인쇄하기
@@ -373,13 +373,13 @@ export function PaperScanPanel({ mode, biomeId, onBack, onSubmit }: PaperScanPan
             <button
               type="button"
               className="np-pscan-primary"
-              onClick={() => printTemplateSheet(selectedTemplateId)}
+              onClick={() => void printTemplateSheet(selectedTemplateId, printPreviewRef.current)}
             >
               🖨️ A4 인쇄하기
             </button>
             <button
               type="button"
-              onClick={() => downloadTemplateSheetPng(selectedTemplateId)}
+              onClick={() => void downloadTemplateSheetPng(selectedTemplateId, printPreviewRef.current)}
               aria-label="이미지 저장"
             >
               💾 이미지 저장
