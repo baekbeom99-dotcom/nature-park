@@ -75,7 +75,7 @@ describe('PaperScanPanel', () => {
     render(<PaperScanPanel mode="print" onBack={onBack} onSubmit={vi.fn()} />);
 
     expect(screen.getByTestId('paper-print-panel')).toBeInTheDocument();
-    expect(screen.getAllByRole('tab')).toHaveLength(15);
+    expect(screen.getAllByRole('tab')).toHaveLength(13);
     expect(screen.getByText(/배율 100%, 여백 없음 권장/)).toBeInTheDocument();
 
     const turtleTab = screen.getByRole('tab', { name: /바다거북/ });

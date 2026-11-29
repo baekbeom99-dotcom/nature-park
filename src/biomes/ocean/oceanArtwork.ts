@@ -1788,18 +1788,25 @@ function buildSeahorseTexture(): Texture {
 
 export function createSpeciesTextures(): Record<string, Texture> {
   if (cachedSpecies) return cachedSpecies;
+  const whaleFallback = buildBabyWhaleTexture();
+  const butterflyFallback = buildButterflyFishTexture();
+  const crabFallback = buildCrabTexture();
   cachedSpecies = {
     'blue-tang': buildBlueTangTexture(),
-    'butterfly-fish': buildButterflyFishTexture(),
+    'butterfly-fish': butterflyFallback,
     'school-fish': buildSchoolFishTexture(),
-    crab: buildCrabTexture(),
+    crab: crabFallback,
     'sea-turtle': buildSeaTurtleTexture(),
     clownfish: buildClownfishTexture(),
     jellyfish: buildJellyfishTexture(),
     pufferfish: buildPufferfishTexture(),
-    'baby-whale': buildBabyWhaleTexture(),
+    'baby-whale': whaleFallback,
     octopus: buildOctopusTexture(),
     seahorse: buildSeahorseTexture(),
+    'baby-dolphin': whaleFallback,
+    'manta-ray': whaleFallback,
+    'moorish-idol': butterflyFallback,
+    'hermit-crab': crabFallback,
   };
   return cachedSpecies;
 }

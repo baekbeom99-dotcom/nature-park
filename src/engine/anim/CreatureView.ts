@@ -131,11 +131,13 @@ export class CreatureView {
     this.touchActionDuration =
       this.speciesId === 'pufferfish'
         ? 3.2
-        : this.speciesId === 'octopus'
-          ? 1.4
-          : this.speciesId === 'sea-turtle'
-            ? 1.15
-            : 0.95;
+        : this.speciesId === 'hermit-crab'
+          ? 2.2
+          : this.speciesId === 'octopus'
+            ? 1.4
+            : this.speciesId === 'sea-turtle' || this.speciesId === 'baby-dolphin' || this.speciesId === 'manta-ray'
+              ? 1.25
+              : 0.95;
     this.touchActionTimer = this.touchActionDuration;
   }
 
@@ -221,6 +223,41 @@ export class CreatureView {
           actionScaleX *= 1 + 0.12 * env;
           actionScaleY *= 1 + 0.12 * env;
           break;
+        case 'baby-dolphin':
+          // Joyful upward arc jump + 360-degree flip!
+          actionOffsetY = -58 * env;
+          actionRot = touchProgress * Math.PI * 2;
+          actionScaleX *= 1 + 0.14 * env;
+          actionScaleY *= 1 + 0.14 * env;
+          break;
+        case 'manta-ray':
+          // Graceful wide wing-flap glide & gentle banking sway
+          actionOffsetY = -28 * env;
+          actionScaleX *= 1 + 0.18 * Math.sin(touchProgress * Math.PI * 2);
+          actionScaleY *= 1 - 0.14 * Math.sin(touchProgress * Math.PI * 2);
+          actionRot = Math.sin(touchProgress * Math.PI * 2) * 0.28;
+          break;
+        case 'moorish-idol':
+          // Snappy zigzag fin-flare dance
+          actionOffsetY = -22 * Math.sin(touchProgress * Math.PI * 3);
+          actionScaleX *= 1 + 0.18 * env;
+          actionScaleY *= 1 + 0.22 * env;
+          actionRot = Math.sin(touchProgress * Math.PI * 4) * 0.26 * env;
+          break;
+        case 'hermit-crab': {
+          // Retreats tucked low into shell for ~1.6s then pops back out!
+          const elapsed = this.touchActionDuration - this.touchActionTimer;
+          const hide =
+            elapsed < 0.25
+              ? elapsed / 0.25
+              : elapsed < 1.8
+                ? 1
+                : Math.max(0, 1 - (elapsed - 1.8) / 0.4);
+          actionOffsetY = 12 * hide;
+          actionScaleX *= 1 - 0.14 * hide;
+          actionScaleY *= 1 - 0.26 * hide;
+          break;
+        }
         case 'seahorse':
           actionOffsetY = -22 * Math.abs(Math.sin(touchProgress * Math.PI * 2));
           actionRot = Math.sin(touchProgress * Math.PI * 4) * 0.32 * env;

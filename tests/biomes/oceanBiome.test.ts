@@ -3,7 +3,7 @@ import { createOceanBiome } from '../../src/biomes/ocean/oceanBiome';
 import { OCEAN_SPECIES, OCEAN_SPECIES_MAP } from '../../src/biomes/ocean/species';
 
 describe('OCEAN_SPECIES & OCEAN_SPECIES_MAP', () => {
-  it('defines all 10 ocean species with expected categories, locomotion modes, and spawn counts', () => {
+  it('defines all 14 ocean species with expected categories, locomotion modes, and spawn counts', () => {
     const ids = OCEAN_SPECIES.map((s) => s.id);
     expect(ids).toEqual([
       'blue-tang',
@@ -16,8 +16,12 @@ describe('OCEAN_SPECIES & OCEAN_SPECIES_MAP', () => {
       'pufferfish',
       'octopus',
       'seahorse',
+      'baby-dolphin',
+      'manta-ray',
+      'moorish-idol',
+      'hermit-crab',
     ]);
-    expect(OCEAN_SPECIES).toHaveLength(10);
+    expect(OCEAN_SPECIES).toHaveLength(14);
 
     expect(OCEAN_SPECIES_MAP['blue-tang'].paletteCategory).toBe('fish');
     expect(OCEAN_SPECIES_MAP['blue-tang'].defaultSpawnCount).toBe(2);

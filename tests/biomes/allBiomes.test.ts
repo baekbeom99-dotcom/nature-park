@@ -11,7 +11,7 @@ describe('BIOME_BUNDLES & getBiomeBundle', () => {
 
     const ocean = getBiomeBundle('ocean');
     expect(ocean.emoji).toBe('🌊');
-    expect(ocean.species.length).toBe(10);
+    expect(ocean.species.length).toBe(14);
 
     const grassland = getBiomeBundle('grassland');
     expect(grassland.emoji).toBe('🌿');

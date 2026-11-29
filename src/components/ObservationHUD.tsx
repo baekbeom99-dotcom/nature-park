@@ -5,7 +5,7 @@ import type { WorldPort } from './worldPort';
 import { CreaturePalette } from './CreaturePalette';
 import { ColoringStudio, type SubmittedDrawing } from './ColoringStudio';
 import { PaperScanPanel } from './PaperScanPanel';
-import { BiomeSwitcher, ClassroomSyncModal } from './Phase4Controls';
+import { ClassroomSyncModal } from './Phase4Controls';
 import './hud.css';
 
 export const HUD_IDLE_MS = 5000;
@@ -35,7 +35,6 @@ export function ObservationHUD({
   getCanvas,
   onSubmitDrawing,
   currentBiome = 'ocean',
-  onSelectBiome,
   classroomRoomId = null,
   classroomRole = 'host',
   classroomPeers = 0,
@@ -195,12 +194,6 @@ export function ObservationHUD({
 
         {mode === 'observation' && moreMenuOpen && (
           <div className="np-more-menu" role="dialog" aria-label="관찰 설정 메뉴" data-testid="hud-more-menu">
-            {onSelectBiome && (
-              <div className="np-more-section">
-                <span className="np-more-label">환경 (초원·사막 준비중)</span>
-                <BiomeSwitcher currentBiome={currentBiome} onSelectBiome={onSelectBiome} />
-              </div>
-            )}
             <div className="np-more-actions">
               {onConnectClassroom && (
                 <button

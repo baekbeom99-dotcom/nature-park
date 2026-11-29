@@ -5,8 +5,6 @@ import './phase4.css';
 
 export const BIOME_OPTIONS: { id: BiomeId; label: string; emoji: string; disabled?: boolean }[] = [
   { id: 'ocean', label: '바다', emoji: '🌊', disabled: false },
-  { id: 'grassland', label: '초원', emoji: '🌿', disabled: true },
-  { id: 'desert', label: '사막', emoji: '🏜️', disabled: true },
 ];
 
 export interface BiomeSwitcherProps {

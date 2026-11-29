@@ -288,12 +288,12 @@ export class SimulationWorld {
     const startX = fromLeft ? -220 : W + 220;
     const startY = randRange(this.rng, 250, 480);
 
-    // Pick 1 preset small/medium swimming fish (never student artwork!)
+    // Pick 1 preset small/medium swimming fish (never student artwork or large creatures!)
     const preyPool = this.creatures.filter(
       (c) =>
         c.record.source === 'preset' &&
         c.species.locomotion.mode !== 'bottom-walk' &&
-        c.species.id !== 'sea-turtle',
+        c.species.paletteCategory !== 'large',
     );
     const target = preyPool.length > 0 ? preyPool[Math.floor(this.rng() * preyPool.length)] : null;
 

@@ -11,22 +11,15 @@ afterEach(() => {
 });
 
 describe('Phase4Controls', () => {
-  it('BiomeSwitcher: 바다 활성, 초원/사막 비활성 상태로 표시된다', () => {
+  it('BiomeSwitcher: 바다 환경만 표시되고 선택 콜백을 호출한다', () => {
     const onSelectBiome = vi.fn();
     render(<BiomeSwitcher currentBiome="ocean" onSelectBiome={onSelectBiome} />);
 
     const oceanBtn = screen.getByRole('button', { name: /바다/ });
-    const grassBtn = screen.getByRole('button', { name: /초원/ });
-    const desertBtn = screen.getByRole('button', { name: /사막/ });
-
     expect(oceanBtn).toHaveAttribute('aria-pressed', 'true');
     expect(oceanBtn).not.toBeDisabled();
-    expect(grassBtn).toBeDisabled();
-    expect(desertBtn).toBeDisabled();
-
-    fireEvent.click(grassBtn);
-    fireEvent.click(desertBtn);
-    expect(onSelectBiome).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: /초원/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /사막/ })).toBeNull();
 
     fireEvent.click(oceanBtn);
     expect(onSelectBiome).toHaveBeenCalledWith('ocean');

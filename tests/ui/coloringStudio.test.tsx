@@ -63,7 +63,7 @@ describe('ColoringStudio', () => {
     render(<ColoringStudio onBack={vi.fn()} onSubmit={vi.fn()} />);
 
     const tabs = screen.getAllByRole('tab');
-    expect(tabs).toHaveLength(15);
+    expect(tabs).toHaveLength(13);
 
     fireEvent.click(screen.getByRole('button', { name: '이름 및 말풍선 입력' }));
     expect(screen.getByLabelText('생물 이름')).toHaveValue('내 블루탱');
@@ -74,18 +74,12 @@ describe('ColoringStudio', () => {
   });
 
   it('biomeId 지정 시 해당 환경에 맞는 생물 도안만 표시한다', () => {
-    const { rerender } = render(<ColoringStudio biomeId="ocean" onBack={vi.fn()} onSubmit={vi.fn()} />);
-    expect(screen.getAllByRole('tab')).toHaveLength(9);
-    expect(screen.queryByRole('tab', { name: /꽃사슴/ })).toBeNull();
-
-    rerender(<ColoringStudio biomeId="grassland" onBack={vi.fn()} onSubmit={vi.fn()} />);
-    expect(screen.getAllByRole('tab')).toHaveLength(4);
-    expect(screen.getByRole('tab', { name: /꽃사슴/ })).toBeInTheDocument();
-    expect(screen.queryByRole('tab', { name: /바다거북/ })).toBeNull();
-
-    rerender(<ColoringStudio biomeId="desert" onBack={vi.fn()} onSubmit={vi.fn()} />);
-    expect(screen.getAllByRole('tab')).toHaveLength(2);
-    expect(screen.getByRole('tab', { name: /사막 낙타/ })).toBeInTheDocument();
+    render(<ColoringStudio biomeId="ocean" onBack={vi.fn()} onSubmit={vi.fn()} />);
+    expect(screen.getAllByRole('tab')).toHaveLength(13);
+    expect(screen.getByRole('tab', { name: /아기 돌고래/ })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /만타가오리/ })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /깃대돔/ })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /소라게/ })).toBeInTheDocument();
   });
 
   it('브러시/채우기/지우개 도구, 브러시 크기, 팔레트 색상 전환이 동작한다', () => {
