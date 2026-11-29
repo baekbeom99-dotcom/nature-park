@@ -1,3 +1,4 @@
+import type { DataConnection, Peer } from 'peerjs';
 import type {
   BiomeId,
   CreatureRecord,
@@ -6,6 +7,15 @@ import type {
   RepoSyncEvent,
 } from '../types/world';
 import { LocalCreatureRepository } from './localCreatureRepository';
+
+function isStaticGitHubPages(): boolean {
+  if (typeof window === 'undefined') return false;
+  return window.location.hostname.endsWith('.github.io');
+}
+
+function makeHostPeerId(roomId: string): string {
+  return `np-room-bb99-${roomId.replace(/[^A-Z0-9]/gi, '').toUpperCase()}`;
+}
 
 export type ClassroomRole = 'host' | 'student';
 
@@ -104,6 +114,13 @@ export class ClassroomSyncRepository implements CreatureRepository {
   private eventSource: EventSource | null = null;
   private ssePeerCount = 0;
 
+  // WebRTC P2P (PeerJS) transport — works across ANY two devices on static GitHub Pages!
+  private peer: Peer | null = null;
+  private hostConn: DataConnection | null = null;
+  private readonly peerConns = new Map<string, DataConnection>();
+  private readonly pendingOutbound: WireMessage[] = [];
+  private peerRetryTimer: ReturnType<typeof setTimeout> | null = null;
+
   private readonly connectedPeers = new Set<string>();
   private readonly seenCreatureIds = new Set<string>();
   private readonly remoteListeners = new Set<
@@ -146,14 +163,20 @@ export class ClassroomSyncRepository implements CreatureRepository {
   }
 
   getConnectedPeers(): number {
-    return Math.max(this.connectedPeers.size, this.ssePeerCount);
+    const rtcCount =
+      this.role === 'host'
+        ? this.peerConns.size
+        : this.hostConn?.open
+          ? 1
+          : 0;
+    return Math.max(this.connectedPeers.size, this.ssePeerCount, rtcCount);
   }
 
   connect(roomId: string, role: ClassroomRole): void {
     const normalized = roomId.trim().toUpperCase();
     if (!normalized) return;
 
-    if (this.channel || this.eventSource) {
+    if (this.channel || this.eventSource || this.peer) {
       this.disconnect();
     }
 
@@ -175,11 +198,12 @@ export class ClassroomSyncRepository implements CreatureRepository {
       ch.postMessage(hello);
     }
 
-    // Also connect to LAN HTTP/SSE classroom relay if available in browser
+    // 1. Connect to LAN HTTP/SSE classroom relay when hosted on a local server (skip on static GitHub Pages)
     if (
       typeof EventSource !== 'undefined' &&
       typeof window !== 'undefined' &&
-      window.location.protocol.startsWith('http')
+      window.location.protocol.startsWith('http') &&
+      !isStaticGitHubPages()
     ) {
       try {
         const es = new EventSource(`/api/classroom/stream?room=${encodeURIComponent(normalized)}`);
@@ -215,8 +239,160 @@ export class ClassroomSyncRepository implements CreatureRepository {
         });
         this.eventSource = es;
       } catch {
-        // Offline / no relay server available — BroadcastChannel still works
+        // Offline / no relay server available
       }
+    }
+
+    // 2. Connect via WebRTC P2P (PeerJS) so cross-device sync works on GitHub Pages AND any network!
+    if (typeof window !== 'undefined' && typeof RTCPeerConnection !== 'undefined') {
+      void this.initPeerTransport(normalized, role);
+    }
+  }
+
+  private async initPeerTransport(roomId: string, role: ClassroomRole): Promise<void> {
+    try {
+      const { Peer: PeerCtor } = await import('peerjs');
+      // Abort if disconnected or room changed while dynamic import loaded
+      if (this.roomId !== roomId || this.role !== role) return;
+
+      const hostPeerId = makeHostPeerId(roomId);
+      const peer = role === 'host' ? new PeerCtor(hostPeerId, { debug: 0 }) : new PeerCtor({ debug: 0 });
+      this.peer = peer;
+
+      peer.on('disconnected', () => {
+        if (this.roomId === roomId && !peer.destroyed) {
+          try {
+            peer.reconnect();
+          } catch {
+            // ignore reconnect error
+          }
+        }
+      });
+
+      const clearRetry = () => {
+        if (this.peerRetryTimer) {
+          clearTimeout(this.peerRetryTimer);
+          this.peerRetryTimer = null;
+        }
+      };
+
+      const attachConnection = (conn: DataConnection) => {
+        conn.on('open', () => {
+          if (this.roomId !== roomId) {
+            conn.close();
+            return;
+          }
+          if (role === 'host') {
+            this.peerConns.set(conn.peer, conn);
+          } else {
+            this.hostConn = conn;
+            this.flushPendingOutbound();
+          }
+          this.emitPresence();
+        });
+
+        conn.on('data', (data: unknown) => {
+          void this.handleWireMessage(data as WireMessage);
+        });
+
+        const handleClose = () => {
+          if (role === 'host') {
+            this.peerConns.delete(conn.peer);
+          } else if (this.hostConn === conn) {
+            this.hostConn = null;
+            // Auto-reconnect student to host if still in the same room
+            if (this.roomId === roomId && this.peer && !this.peer.destroyed) {
+              clearRetry();
+              this.peerRetryTimer = setTimeout(() => {
+                if (this.roomId === roomId && this.peer && !this.peer.destroyed && !this.hostConn) {
+                  attachConnection(this.peer.connect(hostPeerId, { reliable: true }));
+                }
+              }, 2200);
+            }
+          }
+          this.emitPresence();
+        };
+
+        conn.on('close', handleClose);
+        conn.on('error', handleClose);
+      };
+
+      if (role === 'host') {
+        peer.on('connection', (conn) => attachConnection(conn));
+        peer.on('error', (err) => {
+          const errType = (err as { type?: string })?.type;
+          if (errType === 'unavailable-id' && this.roomId === roomId) {
+            // Previous tab's socket may still be closing on signaling server; retry once cleanly
+            clearRetry();
+            this.peerRetryTimer = setTimeout(() => {
+              if (this.roomId === roomId && this.role === 'host') {
+                this.destroyPeerOnly();
+                void this.initPeerTransport(roomId, 'host');
+              }
+            }, 2500);
+          }
+        });
+      } else {
+        const dialHost = () => {
+          if (this.roomId !== roomId || !this.peer || this.peer.destroyed || this.hostConn?.open) return;
+          attachConnection(this.peer.connect(hostPeerId, { reliable: true }));
+        };
+        peer.on('open', dialHost);
+        peer.on('error', () => {
+          // Host room might not be open yet — quietly retry every 2.5s
+          if (this.roomId === roomId && !this.hostConn?.open) {
+            clearRetry();
+            this.peerRetryTimer = setTimeout(dialHost, 2500);
+          }
+        });
+      }
+    } catch {
+      // PeerJS unavailable — BroadcastChannel / LAN relay continue working
+    }
+  }
+
+  private flushPendingOutbound(): void {
+    if (!this.hostConn?.open || this.pendingOutbound.length === 0) return;
+    while (this.pendingOutbound.length > 0) {
+      const msg = this.pendingOutbound.shift();
+      if (msg) {
+        try {
+          this.hostConn.send(msg);
+        } catch {
+          // ignore send errors
+        }
+      }
+    }
+  }
+
+  private destroyPeerOnly(): void {
+    if (this.peerRetryTimer) {
+      clearTimeout(this.peerRetryTimer);
+      this.peerRetryTimer = null;
+    }
+    if (this.hostConn) {
+      try {
+        this.hostConn.close();
+      } catch {
+        // ignore
+      }
+      this.hostConn = null;
+    }
+    for (const conn of this.peerConns.values()) {
+      try {
+        conn.close();
+      } catch {
+        // ignore
+      }
+    }
+    this.peerConns.clear();
+    if (this.peer) {
+      try {
+        this.peer.destroy();
+      } catch {
+        // ignore
+      }
+      this.peer = null;
     }
   }
 
@@ -236,8 +412,11 @@ export class ClassroomSyncRepository implements CreatureRepository {
       this.eventSource.close();
       this.eventSource = null;
     }
+    const hadRtc = this.peerConns.size > 0 || Boolean(this.hostConn?.open);
+    this.destroyPeerOnly();
+    this.pendingOutbound.length = 0;
     this.roomId = null;
-    const hadPeers = this.connectedPeers.size > 0 || this.ssePeerCount > 0;
+    const hadPeers = this.connectedPeers.size > 0 || this.ssePeerCount > 0 || hadRtc;
     this.connectedPeers.clear();
     this.ssePeerCount = 0;
     if (hadPeers) {
@@ -350,23 +529,52 @@ export class ClassroomSyncRepository implements CreatureRepository {
     this.seenCreatureIds.add(stamped.id);
     const saved = await this.localRepo.save(stamped, blobs);
 
-    if (this.roomId && (this.channel || this.eventSource || typeof fetch === 'function')) {
+    if (this.roomId && (this.channel || this.eventSource || this.peer || typeof fetch === 'function')) {
       const textureDataUrl = blobs?.texture ? await blobToDataUrl(blobs.texture) : undefined;
       const thumbDataUrl = blobs?.thumb ? await blobToDataUrl(blobs.thumb) : undefined;
+      const wire: WireMessage = {
+        type: 'CREATURE_SUBMITTED',
+        senderId: this.deviceId,
+        record: saved,
+        textureDataUrl,
+        thumbDataUrl,
+      };
       if (this.channel) {
-        const wire: WireMessage = {
-          type: 'CREATURE_SUBMITTED',
-          senderId: this.deviceId,
-          record: saved,
-          textureDataUrl,
-          thumbDataUrl,
-        };
         this.channel.postMessage(wire);
+      }
+      // Send over WebRTC P2P DataChannel (works across ANY devices on GitHub Pages!)
+      const rtcWire: WireMessage = {
+        type: 'CREATURE_SUBMITTED',
+        senderId: this.deviceId,
+        record: saved,
+        textureDataUrl,
+      };
+      if (this.role === 'student') {
+        if (this.hostConn?.open) {
+          try {
+            this.hostConn.send(rtcWire);
+          } catch {
+            this.pendingOutbound.push(rtcWire);
+          }
+        } else if (this.peer) {
+          this.pendingOutbound.push(rtcWire);
+        }
+      } else if (this.peerConns.size > 0) {
+        for (const conn of this.peerConns.values()) {
+          if (conn.open) {
+            try {
+              conn.send(rtcWire);
+            } catch {
+              // ignore individual peer errors
+            }
+          }
+        }
       }
       if (
         typeof fetch === 'function' &&
         typeof window !== 'undefined' &&
-        window.location.protocol.startsWith('http')
+        window.location.protocol.startsWith('http') &&
+        !isStaticGitHubPages()
       ) {
         try {
           await fetch('/api/classroom/submit', {
