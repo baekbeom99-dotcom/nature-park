@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 
 export type AppMode = 'observation' | 'gallery';
+export type ActiveGameType = 'shark-defense' | 'bubble-pop';
 
 export interface UndoToast {
   message: string;
@@ -14,6 +15,8 @@ export interface UiState {
   paletteOpen: boolean;
   moreMenuOpen: boolean;
   clearMenuOpen: boolean;
+  gameMenuOpen: boolean;
+  activeGame: ActiveGameType | null;
   bgmEnabled: boolean;
   selectedCreatureId: string | null;
   kioskMode: boolean;
@@ -29,6 +32,8 @@ export interface UiState {
   togglePalette(): void;
   setMoreMenuOpen(v: boolean): void;
   setClearMenuOpen(v: boolean): void;
+  setGameMenuOpen(v: boolean): void;
+  setActiveGame(game: ActiveGameType | null): void;
   closeAllMenus(): void;
   setBgmEnabled(v: boolean): void;
   toggleBgm(): void;
@@ -77,6 +82,8 @@ export const useUiStore = create<UiState>((set) => ({
   paletteOpen: false,
   moreMenuOpen: false,
   clearMenuOpen: false,
+  gameMenuOpen: false,
+  activeGame: null,
   bgmEnabled: readBgmFromStorage(),
   selectedCreatureId: null,
   kioskMode: readKioskFromLocation(),
@@ -91,6 +98,8 @@ export const useUiStore = create<UiState>((set) => ({
       paletteOpen: mode === 'gallery' ? false : s.paletteOpen,
       moreMenuOpen: false,
       clearMenuOpen: false,
+      gameMenuOpen: false,
+      activeGame: mode === 'gallery' ? null : s.activeGame,
       feedMode: mode === 'gallery' ? false : s.feedMode,
       selectedCreatureId: mode === 'gallery' ? null : s.selectedCreatureId,
     })),
@@ -102,26 +111,48 @@ export const useUiStore = create<UiState>((set) => ({
       paletteOpen,
       moreMenuOpen: paletteOpen ? false : s.moreMenuOpen,
       clearMenuOpen: paletteOpen ? false : s.clearMenuOpen,
+      gameMenuOpen: paletteOpen ? false : s.gameMenuOpen,
     })),
   togglePalette: () =>
     set((s) => ({
       paletteOpen: !s.paletteOpen,
       moreMenuOpen: false,
       clearMenuOpen: false,
+      gameMenuOpen: false,
     })),
   setMoreMenuOpen: (moreMenuOpen) =>
     set((s) => ({
       moreMenuOpen,
       clearMenuOpen: moreMenuOpen ? false : s.clearMenuOpen,
       paletteOpen: moreMenuOpen ? false : s.paletteOpen,
+      gameMenuOpen: moreMenuOpen ? false : s.gameMenuOpen,
     })),
   setClearMenuOpen: (clearMenuOpen) =>
     set((s) => ({
       clearMenuOpen,
       moreMenuOpen: clearMenuOpen ? false : s.moreMenuOpen,
       paletteOpen: clearMenuOpen ? false : s.paletteOpen,
+      gameMenuOpen: clearMenuOpen ? false : s.gameMenuOpen,
     })),
-  closeAllMenus: () => set({ moreMenuOpen: false, clearMenuOpen: false, paletteOpen: false }),
+  setGameMenuOpen: (gameMenuOpen) =>
+    set((s) => ({
+      gameMenuOpen,
+      moreMenuOpen: gameMenuOpen ? false : s.moreMenuOpen,
+      clearMenuOpen: gameMenuOpen ? false : s.clearMenuOpen,
+      paletteOpen: gameMenuOpen ? false : s.paletteOpen,
+    })),
+  setActiveGame: (activeGame) =>
+    set({
+      activeGame,
+      gameMenuOpen: false,
+      moreMenuOpen: false,
+      clearMenuOpen: false,
+      paletteOpen: false,
+      feedMode: false,
+      selectedCreatureId: null,
+    }),
+  closeAllMenus: () =>
+    set({ moreMenuOpen: false, clearMenuOpen: false, paletteOpen: false, gameMenuOpen: false }),
   setBgmEnabled: (bgmEnabled) => {
     persistBgm(bgmEnabled);
     set({ bgmEnabled });

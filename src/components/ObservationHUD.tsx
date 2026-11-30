@@ -7,6 +7,7 @@ import { CreaturePalette } from './CreaturePalette';
 import { ColoringStudio, type SubmittedDrawing } from './ColoringStudio';
 import { PaperScanPanel } from './PaperScanPanel';
 import { ClassroomSyncModal } from './Phase4Controls';
+import { OceanMiniGame } from './OceanMiniGame';
 import './hud.css';
 
 export const HUD_IDLE_MS = 5000;
@@ -48,6 +49,8 @@ export function ObservationHUD({
   const paletteOpen = useUiStore((s) => s.paletteOpen);
   const moreMenuOpen = useUiStore((s) => s.moreMenuOpen);
   const clearMenuOpen = useUiStore((s) => s.clearMenuOpen);
+  const gameMenuOpen = useUiStore((s) => s.gameMenuOpen);
+  const activeGame = useUiStore((s) => s.activeGame);
   const bgmEnabled = useUiStore((s) => s.bgmEnabled);
   const kioskMode = useUiStore((s) => s.kioskMode);
   const populationTotal = useUiStore((s) => s.populationTotal);
@@ -77,9 +80,9 @@ export function ObservationHUD({
     };
   }, []);
 
-  // 빈 곳을 누르면 열려있는 메뉴(설정 메뉴, 화면 정리, 생물 추가 팔레트) 자동 닫기
+  // 빈 곳을 누르면 열려있는 메뉴(설정 메뉴, 화면 정리, 생물 추가 팔레트, 게임 메뉴) 자동 닫기
   useEffect(() => {
-    if (!moreMenuOpen && !clearMenuOpen && !paletteOpen) return;
+    if (!moreMenuOpen && !clearMenuOpen && !paletteOpen && !gameMenuOpen) return;
     const onOutsidePointerDown = (ev: PointerEvent) => {
       const target = ev.target instanceof Element ? ev.target : null;
       if (!target) {
@@ -108,12 +111,19 @@ export function ObservationHUD({
       ) {
         ui.setPaletteOpen(false);
       }
+      if (
+        ui.gameMenuOpen &&
+        !target.closest('.np-game-menu') &&
+        !target.closest('[data-menu-trigger="game"]')
+      ) {
+        ui.setGameMenuOpen(false);
+      }
     };
     window.addEventListener('pointerdown', onOutsidePointerDown);
     return () => {
       window.removeEventListener('pointerdown', onOutsidePointerDown);
     };
-  }, [moreMenuOpen, clearMenuOpen, paletteOpen]);
+  }, [moreMenuOpen, clearMenuOpen, paletteOpen, gameMenuOpen]);
 
   useEffect(() => {
     if (populationTotal > prevPopRef.current) {
@@ -226,12 +236,23 @@ export function ObservationHUD({
     );
   }
 
+  if (activeGame && mode === 'observation') {
+    return (
+      <OceanMiniGame
+        gameType={activeGame}
+        onExit={() => useUiStore.getState().setActiveGame(null)}
+      />
+    );
+  }
+
   return (
     <div className="np-hud">
       <div
         className="np-hud-fade"
         data-testid="hud-root"
-        style={{ opacity: hudVisible || moreMenuOpen || clearMenuOpen || paletteOpen ? 1 : 0.15 }}
+        style={{
+          opacity: hudVisible || moreMenuOpen || clearMenuOpen || paletteOpen || gameMenuOpen ? 1 : 0.15,
+        }}
       >
         <div className="np-top-left" role="group" aria-label="모드 전환">
           <button aria-pressed={mode === 'observation'} onClick={() => switchMode('observation')}>관찰</button>
@@ -326,11 +347,35 @@ export function ObservationHUD({
               >
                 🧹 화면 정리
               </button>
+              <button
+                data-menu-trigger="game"
+                aria-expanded={gameMenuOpen}
+                aria-pressed={gameMenuOpen}
+                onClick={() => useUiStore.getState().setGameMenuOpen(!gameMenuOpen)}
+              >
+                🎮 게임
+              </button>
             </div>
             {clearMenuOpen && (
               <div className="np-clear-menu" role="menu">
                 <button role="menuitem" onClick={() => clear('presets-only')}>기본 생물만 정리</button>
                 <button role="menuitem" onClick={() => clear('all-to-archive')}>전부 보관함으로</button>
+              </div>
+            )}
+            {gameMenuOpen && (
+              <div className="np-clear-menu np-game-menu" role="menu" aria-label="미니게임 선택">
+                <button
+                  role="menuitem"
+                  onClick={() => useUiStore.getState().setActiveGame('shark-defense')}
+                >
+                  🦈 상어 쫓아내기 대작전
+                </button>
+                <button
+                  role="menuitem"
+                  onClick={() => useUiStore.getState().setActiveGame('bubble-pop')}
+                >
+                  🫧 황금 진주 방울 터뜨리기
+                </button>
               </div>
             )}
           </>
