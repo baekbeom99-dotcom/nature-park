@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   COLORING_TEMPLATES,
+  getCachedTemplateLayers,
+  hasAssetTemplate,
   loadTemplateLayersAsync,
   renderTemplateLayers,
   type ColoringTemplateMeta,
@@ -123,21 +125,43 @@ export function ColoringStudio({ biomeId, onBack, onSubmit }: ColoringStudioProp
     setCanRedo(engine.canRedo());
   }, []);
 
-  // 도안 전환 시 엔진 초기화 (실제 생물 기반 고화질 도안 비동기 업그레이드 포함)
+  // 도안 전환 시 엔진 초기화 (고화질 도안만 표시 — 구버전 벡터 도안 깜빡임 방지)
   useEffect(() => {
     let cancelled = false;
-    const layers = renderTemplateLayers(selectedTemplateId, CANVAS_SIZE);
-    const engine = new ColoringEngine(layers);
-    engineRef.current = engine;
-    syncRender();
+    const isJsdom = typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent);
+    const cached = getCachedTemplateLayers(selectedTemplateId, CANVAS_SIZE);
+
+    if (cached) {
+      engineRef.current = new ColoringEngine(cached);
+      syncRender();
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    if (!hasAssetTemplate(selectedTemplateId) || isJsdom) {
+      const layers = renderTemplateLayers(selectedTemplateId, CANVAS_SIZE);
+      engineRef.current = new ColoringEngine(layers);
+      syncRender();
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    // Clear canvas cleanly while fetching the high-res PNG outline so no vector fallback flashes
+    engineRef.current = null;
+    setCanUndo(false);
+    setCanRedo(false);
+    const canvas = canvasRef.current;
+    if (canvas) {
+      const ctx = canvas.getContext('2d');
+      ctx?.clearRect(0, 0, canvas.width, canvas.height);
+    }
 
     void loadTemplateLayersAsync(selectedTemplateId, CANVAS_SIZE).then((hdLayers) => {
       if (cancelled) return;
-      // Only replace if user hasn't started painting yet
-      if (!engineRef.current?.canUndo()) {
-        engineRef.current = new ColoringEngine(hdLayers);
-        syncRender();
-      }
+      engineRef.current = new ColoringEngine(hdLayers);
+      syncRender();
     });
 
     return () => {

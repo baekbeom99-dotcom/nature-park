@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { COLORING_TEMPLATES, type ColoringTemplateMeta } from '../gallery/templates';
+import {
+  COLORING_TEMPLATES,
+  hasAssetTemplate,
+  type ColoringTemplateMeta,
+} from '../gallery/templates';
 import {
   A4_SCAN_RECT,
   A4_SHEET_HEIGHT,
@@ -93,10 +97,11 @@ export function PaperScanPanel({ mode, biomeId, onBack, onSubmit }: PaperScanPan
     setNickname(tpl.defaultNickname || tpl.nameKo);
   };
 
-  // 인쇄 모드: A4 마커 시트 실시간 미리보기 (고화질 도안 비동기 업그레이드)
+  // 인쇄 모드: A4 마커 시트 실시간 미리보기 (고화질 도안 직접 로드 — 벡터 깜빡임 방지)
   useEffect(() => {
     if (mode !== 'print') return;
     let cancelled = false;
+    const isJsdom = typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent);
     const drawSheet = (sheet: HTMLCanvasElement) => {
       const target = printPreviewRef.current;
       if (!target || cancelled) return;
@@ -108,7 +113,12 @@ export function PaperScanPanel({ mode, biomeId, onBack, onSubmit }: PaperScanPan
         ctx.drawImage(sheet, 0, 0);
       }
     };
-    drawSheet(buildPrintableSheetCanvas(selectedTemplateId));
+    if (!hasAssetTemplate(selectedTemplateId) || isJsdom) {
+      drawSheet(buildPrintableSheetCanvas(selectedTemplateId));
+      return () => {
+        cancelled = true;
+      };
+    }
     void buildPrintableSheetCanvasAsync(selectedTemplateId).then(drawSheet);
     return () => {
       cancelled = true;

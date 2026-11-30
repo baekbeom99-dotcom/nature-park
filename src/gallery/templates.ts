@@ -780,6 +780,17 @@ const ASSET_TEMPLATE_SPECIES = new Set([
   'deer',
 ]);
 
+const templateLayersCache = new Map<string, TemplateLayers>();
+
+export function hasAssetTemplate(templateId: string): boolean {
+  const meta = COLORING_TEMPLATES.find((t) => t.id === templateId);
+  return Boolean(meta && ASSET_TEMPLATE_SPECIES.has(meta.speciesId));
+}
+
+export function getCachedTemplateLayers(templateId: string, size = 512): TemplateLayers | null {
+  return templateLayersCache.get(`${templateId}:${size}`) ?? null;
+}
+
 function loadImageEl(url: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image();
@@ -798,6 +809,10 @@ export async function loadTemplateLayersAsync(
   templateId: string,
   size = 512,
 ): Promise<TemplateLayers> {
+  const cacheKey = `${templateId}:${size}`;
+  const cached = templateLayersCache.get(cacheKey);
+  if (cached) return cached;
+
   const meta = COLORING_TEMPLATES.find((t) => t.id === templateId);
   if (!meta || !ASSET_TEMPLATE_SPECIES.has(meta.speciesId) || typeof Image === 'undefined') {
     return renderTemplateLayers(templateId, size);
@@ -829,7 +844,9 @@ export async function loadTemplateLayersAsync(
       maskData[i] = imgData[off + 3] > 64 ? imgData[off] : 0;
     }
 
-    return { outlineCanvas, maskData, width: size, height: size };
+    const result: TemplateLayers = { outlineCanvas, maskData, width: size, height: size };
+    templateLayersCache.set(cacheKey, result);
+    return result;
   } catch {
     return renderTemplateLayers(templateId, size);
   }

@@ -23,6 +23,7 @@ function lerpTint(z: number): number {
 export class CreatureView {
   readonly id: string;
   readonly container: Container;
+  private readonly bodyContainer: Container;
   private readonly mesh: MeshPlane;
   private readonly selectionRing: Graphics;
   private readonly speechContainer: Container | null = null;
@@ -42,6 +43,8 @@ export class CreatureView {
     this.id = creature.record.id;
     this.speciesId = creature.species.id;
     this.container = new Container();
+    this.bodyContainer = new Container();
+    this.container.addChild(this.bodyContainer);
 
     const rig = creature.species.meshRig;
     this.isWalker = rig.deformMode === 'walk-bob';
@@ -58,13 +61,13 @@ export class CreatureView {
     });
     // Center PlaneGeometry around (0, 0) instead of (0..width, 0..height)
     this.mesh.autoResize = false;
-    this.container.addChild(this.mesh);
+    this.bodyContainer.addChild(this.mesh);
 
     this.selectionRing = new Graphics();
     this.selectionRing.circle(0, 0, Math.max(this.baseWidth, this.baseHeight) * 0.62);
     this.selectionRing.stroke({ width: 3, color: 0xffffff, alpha: 0.9 });
     this.selectionRing.visible = false;
-    this.container.addChild(this.selectionRing);
+    this.bodyContainer.addChild(this.selectionRing);
 
     if (this.speciesId === 'octopus') {
       const ink = new Graphics();
@@ -75,7 +78,7 @@ export class CreatureView {
       ink.circle(-36, 30, 12).fill({ color: 0x090412, alpha: 0.92 });
       ink.visible = false;
       this.inkPuff = ink;
-      this.container.addChildAt(ink, 0);
+      this.bodyContainer.addChildAt(ink, 0);
     }
 
     const speechText = creature.record.speechBubble?.trim();
@@ -289,28 +292,28 @@ export class CreatureView {
     // Eat pulse + depth scale + puff/touch scale
     const eatPulse = c.eatAnimTimer > 0 ? 1 + 0.08 * Math.sin((c.eatAnimTimer / 0.3) * Math.PI) : 1;
 
-    // Squash-turn X scale
+    // Squash-turn X scale applied ONLY to bodyContainer so speechContainer never stretches or shears
     const squashX =
       c.flipProgress > 0
         ? computeSquashScaleX(c.flipProgress, c.facing, c.targetFacing)
         : c.facing;
-    this.container.scale.set(
+    this.bodyContainer.scale.set(
       squashX * dScale * eatPulse * actionScaleX,
       dScale * eatPulse * actionScaleY,
     );
 
     // Rotation: when facing left (-1), subtract PI so the fish doesn't flip upside down
     if (this.isWalker) {
-      this.container.rotation = heading + actionRot;
+      this.bodyContainer.rotation = heading + actionRot;
     } else if (this.speciesId === 'seahorse' || this.speciesId === 'jellyfish') {
       // Keep seahorse & jellyfish gently upright instead of pitching strongly
       const visualFacing = squashX >= 0 ? 1 : -1;
       const localAngle = visualFacing === 1 ? heading : normalizeAngle(heading - Math.PI);
-      this.container.rotation = clamp(localAngle * 0.22, -0.14, 0.14) + actionRot;
+      this.bodyContainer.rotation = clamp(localAngle * 0.22, -0.14, 0.14) + actionRot;
     } else {
       const visualFacing = squashX >= 0 ? 1 : -1;
       const localAngle = visualFacing === 1 ? heading : normalizeAngle(heading - Math.PI);
-      this.container.rotation = clamp(localAngle, -0.55, 0.55) + actionRot;
+      this.bodyContainer.rotation = clamp(localAngle, -0.55, 0.55) + actionRot;
     }
 
     // Atmospheric tint (darken slightly at mid-squash for 2.5D illusion)
@@ -333,11 +336,11 @@ export class CreatureView {
       this.selectionRing.alpha = 0.65 + 0.3 * Math.sin(timeSec * 5);
     }
 
-    // Keep speech bubble upright and never mirrored when creature flips left/right
+    // Keep speech bubble completely steady, upright, and unscaled by squash-turn or body rotation
     if (this.speechContainer) {
-      const safeX = Math.abs(squashX) < 0.08 ? (squashX >= 0 ? 0.08 : -0.08) : squashX;
-      this.speechContainer.scale.set(1 / (safeX * eatPulse), 1 / eatPulse);
-      this.speechContainer.rotation = -this.container.rotation;
+      this.speechContainer.scale.set(dScale);
+      this.speechContainer.position.set(0, -(this.baseHeight * 0.55 * actionScaleY + 14) * dScale);
+      this.speechContainer.rotation = 0;
     }
 
     // Deform mesh vertices in-place
