@@ -33,6 +33,7 @@ export class ColoringEngine {
   readonly maskData: Uint8Array;
   readonly outlineCanvas: HTMLCanvasElement;
   readonly paintPixels: Uint8ClampedArray;
+  readonly freeDraw: boolean;
 
   private readonly undoStack: Uint8ClampedArray[] = [];
   private readonly redoStack: Uint8ClampedArray[] = [];
@@ -42,13 +43,18 @@ export class ColoringEngine {
     this.height = layers.height;
     this.maskData = layers.maskData;
     this.outlineCanvas = layers.outlineCanvas;
+    this.freeDraw = Boolean(layers.freeDraw);
     this.paintPixels = new Uint8ClampedArray(this.width * this.height * 4);
-    // Initial white-filled base inside mask so exported creatures are opaque even in unpainted spots
+    // Initial white-filled base inside mask (or fully transparent for free-draw mode)
     this.resetBaseFill();
   }
 
   private resetBaseFill(): void {
     const total = this.width * this.height;
+    if (this.freeDraw) {
+      this.paintPixels.fill(0);
+      return;
+    }
     for (let i = 0; i < total; i++) {
       const off = i * 4;
       if (this.maskData[i] > 0) {
@@ -63,6 +69,15 @@ export class ColoringEngine {
         this.paintPixels[off + 3] = 0;
       }
     }
+  }
+
+  /** Returns true if at least one visible pixel has been painted (useful in free-draw mode). */
+  hasPaintedPixels(): boolean {
+    if (!this.freeDraw) return true;
+    for (let i = 3; i < this.paintPixels.length; i += 4) {
+      if (this.paintPixels[i] > 0) return true;
+    }
+    return false;
   }
 
   /** Saves a snapshot of paintPixels onto the undo stack (up to 40 steps). */
@@ -104,19 +119,89 @@ export class ColoringEngine {
   }
 
   /**
-   * Region-aware bucket fill using maskData region IDs.
-   * Fills every pixel sharing the clicked pixel's region ID (ignoring 0/background).
+   * Region-aware bucket fill using maskData region IDs (or BFS flood-fill on paintPixels in free-draw mode).
    */
   floodFill(x: number, y: number, hexColor: string): boolean {
     const ix = Math.floor(x);
     const iy = Math.floor(y);
     if (ix < 0 || iy < 0 || ix >= this.width || iy >= this.height) return false;
 
+    const [r, g, b] = parseHexColor(hexColor);
+
+    if (this.freeDraw) {
+      const startIdx = iy * this.width + ix;
+      const startOff = startIdx * 4;
+      const tr = this.paintPixels[startOff];
+      const tg = this.paintPixels[startOff + 1];
+      const tb = this.paintPixels[startOff + 2];
+      const ta = this.paintPixels[startOff + 3];
+
+      if (ta === 255 && tr === r && tg === g && tb === b) return false;
+
+      this.commitStep();
+      const visited = new Uint8Array(this.width * this.height);
+      const queue = new Int32Array(this.width * this.height);
+      let head = 0;
+      let tail = 0;
+      queue[tail++] = startIdx;
+      visited[startIdx] = 1;
+
+      const matches = (idx: number): boolean => {
+        const o = idx * 4;
+        return (
+          Math.abs(this.paintPixels[o] - tr) <= 18 &&
+          Math.abs(this.paintPixels[o + 1] - tg) <= 18 &&
+          Math.abs(this.paintPixels[o + 2] - tb) <= 18 &&
+          Math.abs(this.paintPixels[o + 3] - ta) <= 18
+        );
+      };
+
+      while (head < tail) {
+        const cur = queue[head++];
+        const o = cur * 4;
+        this.paintPixels[o] = r;
+        this.paintPixels[o + 1] = g;
+        this.paintPixels[o + 2] = b;
+        this.paintPixels[o + 3] = 255;
+
+        const cx = cur % this.width;
+        const cy = (cur - cx) / this.width;
+        if (cx > 0) {
+          const n = cur - 1;
+          if (!visited[n] && matches(n)) {
+            visited[n] = 1;
+            queue[tail++] = n;
+          }
+        }
+        if (cx < this.width - 1) {
+          const n = cur + 1;
+          if (!visited[n] && matches(n)) {
+            visited[n] = 1;
+            queue[tail++] = n;
+          }
+        }
+        if (cy > 0) {
+          const n = cur - this.width;
+          if (!visited[n] && matches(n)) {
+            visited[n] = 1;
+            queue[tail++] = n;
+          }
+        }
+        if (cy < this.height - 1) {
+          const n = cur + this.width;
+          if (!visited[n] && matches(n)) {
+            visited[n] = 1;
+            queue[tail++] = n;
+          }
+        }
+      }
+      return true;
+    }
+
     const regionId = this.maskData[iy * this.width + ix];
     if (regionId === 0) return false;
 
     this.commitStep();
-    const [r, g, b] = parseHexColor(hexColor);
     const total = this.width * this.height;
     let changed = false;
 
@@ -146,8 +231,8 @@ export class ColoringEngine {
   }
 
   /**
-   * Draws an interpolated brush/eraser stroke clipped strictly to `maskData > 0`.
-   * Eraser restores the clean white paper inside the creature silhouette.
+   * Draws an interpolated brush/eraser stroke clipped strictly to `maskData > 0`
+   * (or anywhere on canvas in free-draw mode, where eraser paints transparent).
    */
   drawStroke(
     x0: number,
@@ -158,7 +243,12 @@ export class ColoringEngine {
     hexColor: string,
     isEraser = false,
   ): void {
-    const [r, g, b] = isEraser ? [255, 255, 255] : parseHexColor(hexColor);
+    const [r, g, b] = isEraser
+      ? this.freeDraw
+        ? [0, 0, 0]
+        : [255, 255, 255]
+      : parseHexColor(hexColor);
+    const a = isEraser && this.freeDraw ? 0 : 255;
     const rad = Math.max(1, radius);
     const radSq = rad * rad;
     const dist = Math.hypot(x1 - x0, y1 - y0);
@@ -181,12 +271,12 @@ export class ColoringEngine {
           const dx = px - cx;
           if (dx * dx + dy * dy > radSq) continue;
           const idx = rowOff + px;
-          if (this.maskData[idx] === 0) continue; // strict mask clipping
+          if (!this.freeDraw && this.maskData[idx] === 0) continue; // strict mask clipping
           const off = idx * 4;
           this.paintPixels[off] = r;
           this.paintPixels[off + 1] = g;
           this.paintPixels[off + 2] = b;
-          this.paintPixels[off + 3] = 255;
+          this.paintPixels[off + 3] = a;
         }
       }
     }
@@ -200,7 +290,7 @@ export class ColoringEngine {
     if (!ctx) return;
 
     ctx.clearRect(0, 0, this.width, this.height);
-    if (!transparentBg) {
+    if (!transparentBg && !this.freeDraw) {
       ctx.fillStyle = '#FFFFFF';
       ctx.fillRect(0, 0, this.width, this.height);
     }
@@ -215,7 +305,9 @@ export class ColoringEngine {
       ctx.drawImage(paintCanvas, 0, 0);
     }
 
-    ctx.drawImage(this.outlineCanvas, 0, 0, this.width, this.height);
+    if (!this.freeDraw) {
+      ctx.drawImage(this.outlineCanvas, 0, 0, this.width, this.height);
+    }
   }
 
   /** Returns a tight-trimmed transparent-background RGBA canvas matching preset sprite proportions. */
@@ -223,7 +315,7 @@ export class ColoringEngine {
     const raw = document.createElement('canvas');
     this.renderToCanvas(raw, true);
 
-    // Find tight bounding box of the creature using maskData (+10px padding)
+    // Find tight bounding box of the creature (+10px padding)
     let minX = this.width;
     let minY = this.height;
     let maxX = -1;
@@ -231,7 +323,11 @@ export class ColoringEngine {
     for (let y = 0; y < this.height; y++) {
       const row = y * this.width;
       for (let x = 0; x < this.width; x++) {
-        if (this.maskData[row + x] > 0) {
+        const idx = row + x;
+        const filled = this.freeDraw
+          ? this.paintPixels[idx * 4 + 3] > 0
+          : this.maskData[idx] > 0;
+        if (filled) {
           if (x < minX) minX = x;
           if (x > maxX) maxX = x;
           if (y < minY) minY = y;

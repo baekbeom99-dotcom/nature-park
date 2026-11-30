@@ -8,7 +8,21 @@ export interface ColoringTemplateMeta {
   emoji: string;
   accentColor: string;
   defaultNickname: string;
+  freeDraw?: boolean;
 }
+
+export const FREE_DRAW_TEMPLATE_ID = 'tpl-free-draw';
+
+export const FREE_DRAW_TEMPLATE: ColoringTemplateMeta = {
+  id: FREE_DRAW_TEMPLATE_ID,
+  biomeId: 'ocean',
+  nameKo: '자유 그리기',
+  speciesId: 'blue-tang',
+  emoji: '✏️',
+  accentColor: '#1E293B',
+  defaultNickname: '내 바다 친구',
+  freeDraw: true,
+};
 
 export const COLORING_TEMPLATES: ColoringTemplateMeta[] = [
   {
@@ -135,6 +149,20 @@ export interface TemplateLayers {
   maskData: Uint8Array;
   width: number;
   height: number;
+  freeDraw?: boolean;
+}
+
+export function createFreeDrawLayers(size = 512): TemplateLayers {
+  const [outlineCanvas] = createCanvas(size);
+  const maskData = new Uint8Array(size * size);
+  maskData.fill(1);
+  return {
+    outlineCanvas,
+    maskData,
+    width: size,
+    height: size,
+    freeDraw: true,
+  };
 }
 
 const OUTLINE_COLOR = '#2C2238';

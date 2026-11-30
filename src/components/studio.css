@@ -126,6 +126,84 @@
   overflow: hidden;
 }
 
+.np-studio-canvas-frame--free {
+  background-color: #f8fafc;
+  background-image:
+    linear-gradient(45deg, #e2e8f0 25%, transparent 25%),
+    linear-gradient(-45deg, #e2e8f0 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #e2e8f0 75%),
+    linear-gradient(-45deg, transparent 75%, #e2e8f0 75%);
+  background-size: 24px 24px;
+  background-position: 0 0, 0 12px, 12px -12px, -12px 0;
+}
+
+.np-studio-free-hint {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  pointer-events: none;
+  text-align: center;
+  padding: 20px;
+  color: #475569;
+  font-size: 16px;
+  font-weight: 800;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+.np-studio-free-hint span {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #64748b;
+}
+
+.np-studio-motion-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex-wrap: nowrap;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 5px 12px;
+  background: rgba(6, 26, 46, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.np-studio-motion-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.8);
+  margin-right: 2px;
+  white-space: nowrap;
+}
+
+.np-studio-motion-bar button {
+  min-height: 30px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.1);
+  color: #e2e8f0;
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.np-studio-motion-bar button[aria-pressed='true'],
+.np-studio-motion-bar button[aria-pressed='true']:hover {
+  background: #38bdf8;
+  color: #041d31;
+  border-color: #bae6fd;
+}
+
 .np-studio-canvas {
   width: 100%;
   height: 100%;

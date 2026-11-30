@@ -63,7 +63,7 @@ describe('ColoringStudio', () => {
     render(<ColoringStudio onBack={vi.fn()} onSubmit={vi.fn()} />);
 
     const tabs = screen.getAllByRole('tab');
-    expect(tabs).toHaveLength(13);
+    expect(tabs).toHaveLength(14);
 
     fireEvent.click(screen.getByRole('button', { name: '이름 및 말풍선 입력' }));
     expect(screen.getByLabelText('생물 이름')).toHaveValue('내 블루탱');
@@ -75,7 +75,8 @@ describe('ColoringStudio', () => {
 
   it('biomeId 지정 시 해당 환경에 맞는 생물 도안만 표시한다', () => {
     render(<ColoringStudio biomeId="ocean" onBack={vi.fn()} onSubmit={vi.fn()} />);
-    expect(screen.getAllByRole('tab')).toHaveLength(13);
+    expect(screen.getAllByRole('tab')).toHaveLength(14);
+    expect(screen.getByRole('tab', { name: /자유 그리기/ })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: /아기 돌고래/ })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: /만타가오리/ })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: /깃대돔/ })).toBeInTheDocument();

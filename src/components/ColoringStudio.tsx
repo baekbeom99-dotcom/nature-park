@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   COLORING_TEMPLATES,
+  FREE_DRAW_TEMPLATE,
+  FREE_DRAW_TEMPLATE_ID,
+  createFreeDrawLayers,
   getCachedTemplateLayers,
   hasAssetTemplate,
   loadTemplateLayersAsync,
@@ -68,19 +71,33 @@ export const STUDIO_PALETTE: { hex: string; nameKo: string }[] = [
   { hex: '#A0C4FF', nameKo: '파스텔 블루' },
   { hex: '#BDB2FF', nameKo: '파스텔 라벤더' },
   { hex: '#FFFFFF', nameKo: '하양' },
+  { hex: '#1E293B', nameKo: '검정' },
+];
+
+const FREE_DRAW_MOTION_STYLES: { speciesId: string; label: string }[] = [
+  { speciesId: 'blue-tang', label: '🐟 헤엄치기' },
+  { speciesId: 'jellyfish', label: '🪼 둥둥 뜨기' },
+  { speciesId: 'crab', label: '🦀 바닥 걷기' },
+  { speciesId: 'baby-dolphin', label: '🐬 점프 돌고래' },
 ];
 
 const CANVAS_SIZE = 512;
 
 export function ColoringStudio({ biomeId, onBack, onSubmit }: ColoringStudioProps) {
   const availableTemplates = useMemo(() => {
-    if (!biomeId) return COLORING_TEMPLATES;
-    const filtered = COLORING_TEMPLATES.filter((t) => t.biomeId === biomeId);
-    return filtered.length > 0 ? filtered : COLORING_TEMPLATES;
+    const base = !biomeId
+      ? COLORING_TEMPLATES
+      : (() => {
+          const filtered = COLORING_TEMPLATES.filter((t) => t.biomeId === biomeId);
+          return filtered.length > 0 ? filtered : COLORING_TEMPLATES;
+        })();
+    return [FREE_DRAW_TEMPLATE, ...base];
   }, [biomeId]);
 
-  const initialTpl = availableTemplates[0];
+  const initialTpl = availableTemplates.find((t) => !t.freeDraw) ?? availableTemplates[0];
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>(initialTpl.id);
+  const [freeDrawSpeciesId, setFreeDrawSpeciesId] = useState<string>('blue-tang');
+  const [hasFreeDrawing, setHasFreeDrawing] = useState<boolean>(false);
   const [tool, setTool] = useState<StudioTool>('brush');
   const [brushSize, setBrushSize] = useState<BrushSizeKey>('md');
   const [color, setColor] = useState<string>(initialTpl.accentColor || STUDIO_PALETTE[0].hex);
@@ -95,7 +112,7 @@ export function ColoringStudio({ biomeId, onBack, onSubmit }: ColoringStudioProp
   // 환경(바이옴) 변경 시 해당 환경의 첫 번째 도안으로 자동 전환
   useEffect(() => {
     if (!availableTemplates.some((t) => t.id === selectedTemplateId)) {
-      const next = availableTemplates[0];
+      const next = availableTemplates.find((t) => !t.freeDraw) ?? availableTemplates[0];
       setSelectedTemplateId(next.id);
       setNickname(next.defaultNickname || next.nameKo);
       if (next.accentColor) setColor(next.accentColor);
@@ -112,6 +129,7 @@ export function ColoringStudio({ biomeId, onBack, onSubmit }: ColoringStudioProp
 
   const currentTemplate: ColoringTemplateMeta =
     availableTemplates.find((t) => t.id === selectedTemplateId) ?? availableTemplates[0];
+  const isFreeDraw = Boolean(currentTemplate.freeDraw);
   const biomeLabels = BIOME_BUTTON_LABELS[biomeId ?? 'ocean'];
 
   const syncRender = useCallback(() => {
@@ -123,11 +141,22 @@ export function ColoringStudio({ biomeId, onBack, onSubmit }: ColoringStudioProp
     }
     setCanUndo(engine.canUndo());
     setCanRedo(engine.canRedo());
+    setHasFreeDrawing(engine.hasPaintedPixels());
   }, []);
 
-  // 도안 전환 시 엔진 초기화 (고화질 도안만 표시 — 구버전 벡터 도안 깜빡임 방지)
+  // 도안 전환 시 엔진 초기화 (자유 그리기 + 고화질 도안 직접 로드)
   useEffect(() => {
     let cancelled = false;
+
+    if (selectedTemplateId === FREE_DRAW_TEMPLATE_ID) {
+      const freeLayers = createFreeDrawLayers(CANVAS_SIZE);
+      engineRef.current = new ColoringEngine(freeLayers);
+      syncRender();
+      return () => {
+        cancelled = true;
+      };
+    }
+
     const isJsdom = typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent);
     const cached = getCachedTemplateLayers(selectedTemplateId, CANVAS_SIZE);
 
@@ -282,6 +311,7 @@ export function ColoringStudio({ biomeId, onBack, onSubmit }: ColoringStudioProp
   const handleSubmit = async () => {
     const engine = engineRef.current;
     if (!engine || submitting) return;
+    if (isFreeDraw && !engine.hasPaintedPixels()) return;
     setSubmitting(true);
     try {
       const textureCanvas = engine.exportTextureCanvas();
@@ -291,7 +321,7 @@ export function ColoringStudio({ biomeId, onBack, onSubmit }: ColoringStudioProp
         nickname.trim().slice(0, 16) || currentTemplate.defaultNickname || currentTemplate.nameKo;
       const cleanSpeech = speechBubble.trim().slice(0, 20);
       await onSubmit({
-        speciesId: currentTemplate.speciesId,
+        speciesId: isFreeDraw ? freeDrawSpeciesId : currentTemplate.speciesId,
         templateId: currentTemplate.id,
         nickname: cleanNickname,
         studentName: cleanStudent,
@@ -331,7 +361,7 @@ export function ColoringStudio({ biomeId, onBack, onSubmit }: ColoringStudioProp
           type="button"
           className="np-studio-submit"
           onClick={() => void handleSubmit()}
-          disabled={submitting}
+          disabled={submitting || (isFreeDraw && !hasFreeDrawing)}
           aria-label={biomeLabels.send.replace(/^[^\s]+\s/, '')}
         >
           {biomeLabels.send}
@@ -339,13 +369,29 @@ export function ColoringStudio({ biomeId, onBack, onSubmit }: ColoringStudioProp
       </header>
 
       <div className="np-studio-workspace">
+        {isFreeDraw && (
+          <div className="np-studio-motion-bar" role="group" aria-label="자유 그리기 움직임 선택">
+            <span className="np-studio-motion-label">움직임:</span>
+            {FREE_DRAW_MOTION_STYLES.map((m) => (
+              <button
+                key={m.speciesId}
+                type="button"
+                aria-pressed={freeDrawSpeciesId === m.speciesId}
+                onClick={() => setFreeDrawSpeciesId(m.speciesId)}
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
+        )}
+
         <div
           className="np-studio-stage"
           onPointerDown={() => {
             if (activePopover !== 'none') setActivePopover('none');
           }}
         >
-          <div className="np-studio-canvas-frame">
+          <div className={`np-studio-canvas-frame${isFreeDraw ? ' np-studio-canvas-frame--free' : ''}`}>
             <canvas
               ref={canvasRef}
               width={CANVAS_SIZE}
@@ -359,13 +405,19 @@ export function ColoringStudio({ biomeId, onBack, onSubmit }: ColoringStudioProp
               onPointerCancel={finishStroke}
               onPointerLeave={finishStroke}
             />
+            {isFreeDraw && !hasFreeDrawing && (
+              <div className="np-studio-free-hint" aria-hidden="true">
+                ✏️ 도안 없이 자유롭게 그려보세요!
+                <span>배경은 자동으로 투명하게 제거되어 바다로 보내져요</span>
+              </div>
+            )}
           </div>
         </div>
 
         {activePopover === 'color' && (
           <div className="np-studio-popover np-studio-popover-color" role="dialog" aria-label="색상 팔레트 팝업">
             <div className="np-studio-popover-head">
-              <span className="np-studio-section-label">색상 팔레트 (24색)</span>
+              <span className="np-studio-section-label">색상 팔레트 ({STUDIO_PALETTE.length}색)</span>
               <button
                 type="button"
                 className="np-studio-popover-close"
