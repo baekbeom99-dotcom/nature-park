@@ -169,6 +169,24 @@ export function ColoringStudio({ biomeId, onBack, onSubmit }: ColoringStudioProp
     };
   }, [selectedTemplateId, syncRender]);
 
+  // 빈 곳 클릭 시 열려있는 색상/이름 팝오버 닫기
+  useEffect(() => {
+    if (activePopover === 'none') return;
+    const onOutsidePointerDown = (ev: PointerEvent) => {
+      const target = ev.target instanceof Element ? ev.target : null;
+      if (
+        !target ||
+        (!target.closest('.np-studio-popover') && !target.closest('[data-popover-trigger]'))
+      ) {
+        setActivePopover('none');
+      }
+    };
+    window.addEventListener('pointerdown', onOutsidePointerDown);
+    return () => {
+      window.removeEventListener('pointerdown', onOutsidePointerDown);
+    };
+  }, [activePopover]);
+
   const handleSelectTemplate = (tpl: ColoringTemplateMeta) => {
     setSelectedTemplateId(tpl.id);
     setNickname(tpl.defaultNickname || tpl.nameKo);
@@ -495,6 +513,7 @@ export function ColoringStudio({ biomeId, onBack, onSubmit }: ColoringStudioProp
           <div className="np-studio-dock-group" role="group" aria-label="색상 및 정보">
             <button
               type="button"
+              data-popover-trigger="color"
               aria-expanded={activePopover === 'color'}
               aria-pressed={activePopover === 'color'}
               aria-label="색상 팔레트 열기"
@@ -505,6 +524,7 @@ export function ColoringStudio({ biomeId, onBack, onSubmit }: ColoringStudioProp
             </button>
             <button
               type="button"
+              data-popover-trigger="info"
               aria-expanded={activePopover === 'info'}
               aria-pressed={activePopover === 'info'}
               aria-label="이름 및 말풍선 입력"

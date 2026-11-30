@@ -82,8 +82,8 @@ export function PixiStage(props: PixiStageProps) {
       const onDown = (ev: PointerEvent) => {
         const ui = useUiStore.getState();
         if (ui.mode !== 'observation') return;
-        if (ui.paletteOpen) {
-          ui.togglePalette();
+        if (ui.paletteOpen || ui.moreMenuOpen || ui.clearMenuOpen) {
+          ui.closeAllMenus();
           return;
         }
         if (ui.feedMode) {

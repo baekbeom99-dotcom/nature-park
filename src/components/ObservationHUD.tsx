@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { BiomeId, CreatureRecord, SpeciesDefinition } from '../types/world';
 import { useUiStore } from '../state/uiStore';
+import { oceanBgm } from '../audio/oceanBgm';
 import type { WorldPort } from './worldPort';
 import { CreaturePalette } from './CreaturePalette';
 import { ColoringStudio, type SubmittedDrawing } from './ColoringStudio';
@@ -45,16 +46,74 @@ export function ObservationHUD({
   const hudVisible = useUiStore((s) => s.hudVisible);
   const feedMode = useUiStore((s) => s.feedMode);
   const paletteOpen = useUiStore((s) => s.paletteOpen);
+  const moreMenuOpen = useUiStore((s) => s.moreMenuOpen);
+  const clearMenuOpen = useUiStore((s) => s.clearMenuOpen);
+  const bgmEnabled = useUiStore((s) => s.bgmEnabled);
   const kioskMode = useUiStore((s) => s.kioskMode);
   const populationTotal = useUiStore((s) => s.populationTotal);
   const undoToast = useUiStore((s) => s.undoToast);
-  const [clearMenu, setClearMenu] = useState(false);
-  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [galleryTab, setGalleryTab] = useState<GallerySubTab>('digital');
   const [syncModalOpen, setSyncModalOpen] = useState(false);
   const [badgePop, setBadgePop] = useState(false);
   const prevPopRef = useRef(populationTotal);
   const longPress = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // 배경음악 자동 시작 (브라우저 오토플레이 정책 대응: 첫 터치/클릭 시 페이드인)
+  useEffect(() => {
+    oceanBgm.setEnabled(bgmEnabled);
+  }, [bgmEnabled]);
+
+  useEffect(() => {
+    const onFirstGesture = () => {
+      if (useUiStore.getState().bgmEnabled) {
+        oceanBgm.unlockAndStart();
+      }
+    };
+    window.addEventListener('pointerdown', onFirstGesture, { passive: true });
+    window.addEventListener('keydown', onFirstGesture, { passive: true });
+    return () => {
+      window.removeEventListener('pointerdown', onFirstGesture);
+      window.removeEventListener('keydown', onFirstGesture);
+    };
+  }, []);
+
+  // 빈 곳을 누르면 열려있는 메뉴(설정 메뉴, 화면 정리, 생물 추가 팔레트) 자동 닫기
+  useEffect(() => {
+    if (!moreMenuOpen && !clearMenuOpen && !paletteOpen) return;
+    const onOutsidePointerDown = (ev: PointerEvent) => {
+      const target = ev.target instanceof Element ? ev.target : null;
+      if (!target) {
+        useUiStore.getState().closeAllMenus();
+        return;
+      }
+      const ui = useUiStore.getState();
+      if (
+        ui.moreMenuOpen &&
+        !target.closest('.np-more-menu') &&
+        !target.closest('[data-menu-trigger="more"]')
+      ) {
+        ui.setMoreMenuOpen(false);
+      }
+      if (
+        ui.clearMenuOpen &&
+        !target.closest('.np-clear-menu') &&
+        !target.closest('[data-menu-trigger="clear"]')
+      ) {
+        ui.setClearMenuOpen(false);
+      }
+      if (
+        ui.paletteOpen &&
+        !target.closest('.np-palette') &&
+        !target.closest('[data-menu-trigger="palette"]')
+      ) {
+        ui.setPaletteOpen(false);
+      }
+    };
+    window.addEventListener('pointerdown', onOutsidePointerDown);
+    return () => {
+      window.removeEventListener('pointerdown', onOutsidePointerDown);
+    };
+  }, [moreMenuOpen, clearMenuOpen, paletteOpen]);
 
   useEffect(() => {
     if (populationTotal > prevPopRef.current) {
@@ -73,7 +132,9 @@ export function ObservationHUD({
       clearTimeout(timer);
       timer = setTimeout(() => {
         const s = useUiStore.getState();
-        if (s.mode === 'observation' && !s.paletteOpen) s.setHudVisible(false);
+        if (s.mode === 'observation' && !s.paletteOpen && !s.moreMenuOpen && !s.clearMenuOpen) {
+          s.setHudVisible(false);
+        }
       }, HUD_IDLE_MS);
     };
     const onActivity = () => {
@@ -111,8 +172,7 @@ export function ObservationHUD({
     if (next === mode) return;
     useUiStore.getState().setMode(next);
     world.enqueue({ type: 'SET_TIME_SCALE', timeScale: next === 'gallery' ? 0 : 1 });
-    setClearMenu(false);
-    setMoreMenuOpen(false);
+    useUiStore.getState().closeAllMenus();
   };
 
   const clear = (scope: 'presets-only' | 'all-to-archive') => {
@@ -121,7 +181,7 @@ export function ObservationHUD({
       scope === 'presets-only' ? '기본 생물을 정리했어요' : '모든 생물을 보관함으로 옮겼어요',
       5000,
     );
-    setClearMenu(false);
+    useUiStore.getState().setClearMenuOpen(false);
   };
 
   const undoClear = () => {
@@ -168,7 +228,11 @@ export function ObservationHUD({
 
   return (
     <div className="np-hud">
-      <div className="np-hud-fade" data-testid="hud-root" style={{ opacity: hudVisible || moreMenuOpen ? 1 : 0.15 }}>
+      <div
+        className="np-hud-fade"
+        data-testid="hud-root"
+        style={{ opacity: hudVisible || moreMenuOpen || clearMenuOpen || paletteOpen ? 1 : 0.15 }}
+      >
         <div className="np-top-left" role="group" aria-label="모드 전환">
           <button aria-pressed={mode === 'observation'} onClick={() => switchMode('observation')}>관찰</button>
           <button aria-pressed={mode === 'gallery'} onClick={() => switchMode('gallery')}>갤러리</button>
@@ -176,15 +240,24 @@ export function ObservationHUD({
 
         <div className="np-top-right">
           <span className={`np-badge${badgePop ? ' pop' : ''}`} aria-label="생물 수">🐟 {populationTotal}</span>
+          <button
+            type="button"
+            aria-label={bgmEnabled ? '배경음악 끄기' : '배경음악 켜기'}
+            aria-pressed={bgmEnabled}
+            onClick={() => useUiStore.getState().toggleBgm()}
+            title={bgmEnabled ? '배경음악 끄기' : '배경음악 켜기'}
+          >
+            {bgmEnabled ? '🔊 음악' : '🔇 음악 끔'}
+          </button>
           {mode === 'observation' && (
             <button
               type="button"
+              data-menu-trigger="more"
               aria-label="메뉴"
               aria-expanded={moreMenuOpen}
               aria-pressed={moreMenuOpen}
               onClick={() => {
-                setMoreMenuOpen((v) => !v);
-                setClearMenu(false);
+                useUiStore.getState().setMoreMenuOpen(!moreMenuOpen);
               }}
             >
               ⚙️ 메뉴
@@ -201,7 +274,7 @@ export function ObservationHUD({
                   aria-label="교실 연동"
                   aria-pressed={Boolean(classroomRoomId)}
                   onClick={() => {
-                    setMoreMenuOpen(false);
+                    useUiStore.getState().setMoreMenuOpen(false);
                     setSyncModalOpen(true);
                   }}
                 >
@@ -212,7 +285,7 @@ export function ObservationHUD({
                 type="button"
                 aria-label="스크린샷"
                 onClick={() => {
-                  setMoreMenuOpen(false);
+                  useUiStore.getState().setMoreMenuOpen(false);
                   screenshot();
                 }}
               >
@@ -222,7 +295,7 @@ export function ObservationHUD({
                 type="button"
                 aria-label="전체화면"
                 onClick={() => {
-                  setMoreMenuOpen(false);
+                  useUiStore.getState().setMoreMenuOpen(false);
                   fullscreen();
                 }}
               >
@@ -238,12 +311,23 @@ export function ObservationHUD({
               <button aria-pressed={feedMode} onClick={() => useUiStore.getState().toggleFeedMode()}>
                 🍤 먹이 주기
               </button>
-              <button aria-pressed={paletteOpen} onClick={() => useUiStore.getState().togglePalette()}>
+              <button
+                data-menu-trigger="palette"
+                aria-pressed={paletteOpen}
+                onClick={() => useUiStore.getState().togglePalette()}
+              >
                 🐠 생물 추가
               </button>
-              <button onClick={() => { setClearMenu((v) => !v); setMoreMenuOpen(false); }}>🧹 화면 정리</button>
+              <button
+                data-menu-trigger="clear"
+                aria-expanded={clearMenuOpen}
+                aria-pressed={clearMenuOpen}
+                onClick={() => useUiStore.getState().setClearMenuOpen(!clearMenuOpen)}
+              >
+                🧹 화면 정리
+              </button>
             </div>
-            {clearMenu && (
+            {clearMenuOpen && (
               <div className="np-clear-menu" role="menu">
                 <button role="menuitem" onClick={() => clear('presets-only')}>기본 생물만 정리</button>
                 <button role="menuitem" onClick={() => clear('all-to-archive')}>전부 보관함으로</button>
